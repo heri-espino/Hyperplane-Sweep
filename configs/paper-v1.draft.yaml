@@ -1,0 +1,125 @@
+# Proposed protocol; freeze only after backend and resource validation.
+protocol_id: hyperplane-sweep-paper-v1
+status: draft
+problem: weighted_max_cut
+legacy_repository: https://github.com/heri-espino/maxkcut
+legacy_source_commit: abc0a8cbf9729ff58c26b88cb859e2530c19257a
+legacy_evidence_policy: development_only
+rng:
+  algorithm: PCG64
+  master_seed: 2026
+  identity: [dataset_id, graph_id, factor_start, rounding_start, stream_id]
+  stable_ids: explicit_manifest_integers
+  shared_initial_normal: true
+  same_master_seed_all_benchmarks: true
+  rounding_start_indices: [0, 47]
+  distinct_stream_per_graph_and_start: true
+  method_id_excluded_from_paired_streams: true
+  shared_proposal_stream_for_gw_hs_chs_phs: true
+  independent_fallback_stream: true
+  benchmark_order_stream: separate
+benchmarks:
+  gset:
+    graphs: [G1-G67, G70, G72, G77, G81]
+    graph_count: 71
+    rank_rule: min(n, ceil(sqrt(2*(n+1))))
+    eva_starts: 1
+    rounding_starts: 48
+    fixed_direction_budget: 100000
+  snap_dimacs10:
+    graphs: [adaptive, amazon, AS365, dblp, delaunay_n21, great-britain, hugetrace-00000, hugetric-00000, hugetric-00010, liveJournal, M6, NLR, rgg_n_2_21, rgg_n_2_22, youtube]
+    graph_count: 15
+    rank: 100
+    eva_starts: 1
+    rounding_starts: 48
+    fixed_direction_budget: 10000
+    missing_reference_policy: report_raw_cut_and_paired_differences
+    unverified_reference_graphs: [adaptive]
+  biqmac:
+    graph_count: 178
+    rank_rule: min(n, ceil(sqrt(2*(n+1))))
+    eva_starts: 1
+    rounding_starts: 48
+    status: proposed_pending_catalog_and_reference_audit
+    historical_pilot_starts: 2
+    historical_full_target_starts: 30
+eva:
+  rank_policy: benchmark_specific
+  algorithm: multicolor_coordinate_ascent
+  update_order: deterministic_color_order
+  initialization: seeded_unit_rows
+  factor_storage: float32
+  accumulation: float64
+  alternative_quantized_storage: separate_versioned_sensitivity_study
+  backends: [cpu, cuda, hybrid]
+  out_of_core: supported_storage_mode
+  backend_assignment: frozen_preflight_manifest
+  min_sweeps: 50
+  objective_window_sweeps: 20
+  relative_objective_tolerance: 1.0e-5
+  angular_tolerance_radians: 1.0e-3
+  stopping_rule: both_objective_window_and_angular_criterion
+  require_independent_feasibility_and_stationarity_audit: true
+  max_sweeps: 10000
+  time_limit: null
+  checkpoint_seconds: 300
+  cap_status: sweep_limit_not_converged
+rounding:
+  methods:
+    gw: {batch_width: 1, unit: direction}
+    kmeans_nm: {batch_width: 1, unit: lloyd_assignment, stop_on_stable_labels: true}
+    hs: {batch_width: 1, unit: tangent_direction}
+    chs: {batch_width: 1, unit: tangent_direction}
+    phs32: {batch_width: 32, unit: tangent_direction}
+    phs96: {batch_width: 96, unit: tangent_direction}
+  initial_partition: shared_per_graph_start
+  incumbent_acceptance: strict_improvement
+  tie_policy: deterministic_documented
+  post_refinement: false
+  regimes:
+    patience:
+      nonimproving_rounds: 300
+      max_rounds: 5000
+      round_definition: individual_proposal_or_lloyd_assignment_or_complete_batch
+    fixed_direction_budget:
+      patience: null
+      final_batch_policy: truncate_to_remaining_budget
+      intermediate_checkpoint_policy: credit_only_completed_batches
+      kmeans_nm: native_convergence_comparator_not_equal_direction_method
+    equal_elapsed_time:
+      derive_from_separate_matched_timing_runs: true
+      horizons: freeze_after_resource_pilot_before_main_runs
+  metrics: [cut, incumbent_cut, directions, lloyd_assignments, candidate_intervals, rounds, wall_ns, cpu_ns, peak_ram_bytes, peak_vram_bytes, stop_reason]
+  parallel_threads: freeze_per_hardware_class
+  blas_threads: 1
+  timing: same_graph_start_methods_same_worker_no_unrelated_concurrent_jobs
+extended_budget:
+  status: proposed_supplementary
+  direction_checkpoints: [10000, 100000, 1000000, 10000000]
+  graph_subset: freeze_before_main_runs_by_size_and_topology
+  start_count: freeze_before_main_runs
+analysis:
+  primary_unit: graph
+  graph_weights: equal
+  graph_bootstrap_draws: 10000
+  within_graph_bootstrap_draws: 2000
+  confidence_level: 0.95
+  contrasts: all_15_pairs
+  inference: exact_conditional_wilcoxon_signed_rank
+  holm_family: 15_pairs_per_cohort_per_prespecified_endpoint
+  alpha: 0.05
+  zero_policy: round_differences_to_10_decimal_percentage_points_then_delete_zeros
+  figures: median_post_step_positive_log_and_triangular_holm
+  display_windows_seconds: {gset: [0.00001, 10], snap_dimacs10: [0.1, 1000]}
+  median_bands: [0.50, 0.70, 0.80, 0.90]
+  missing_runs: explicit_no_imputation
+  normalization: frozen_reference_table_no_silent_updates
+  timing_comparisons: stratify_by_hardware_class
+  report_all_graphs_including_failures: true
+storage:
+  git: [code, configurations, compact_results, manifests, manuscript]
+  durable_external: [unique_final_embeddings, latest_resumable_checkpoints, compact_trajectories, final_partitions]
+  retain_every_intermediate_partition: false
+  publish_after_each_completed_matched_start: true
+  checksum: SHA-256
+  verify_before_marking_complete: true

@@ -1,0 +1,2 @@
+# Native Biq Mac Max-Cut benchmark
+Audit all 178 official native Mac graphs (not Biq QUBO). Preserve signed and real weights. Run `python scripts/audit_biqmac.py archive.tar.gz manifest.json` before numerical execution. The proposed 48-start campaign is not the historical E061 two-start pilot or its proposed 30-start extension. No publication run until reference certification and backend gates pass.
