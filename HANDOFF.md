@@ -6,4 +6,4 @@ Next: (1) inspect source map and port optimized E050/E057 kernels as appropriate
 
 Rank correction: use fixed rank 100 on SNAP/DIMACS10, prescribed rank on G-set. Preserve E058 as a distinct external development workflow; use its tested source as a migration reference, not as proof of equivalence of the new solver. The new protocol uses 48 paired starts on both benchmarks, with master seed 2026 and graph/start-specific streams. E058 remains a separate one-start pilot; its earlier planned 30-start extension is superseded for the new repository, not modified on the active branch.
 
-Revision 3: inspect provenance/E059_E061.md; audit official Biq Mac archive and references, validate plotting palette and actual data, freeze 48-start Biq Mac proposal before launch. E059 inference and plotting modules are adapted, not historical byte copies.
+Audit the official Biq Mac archive and references, validate the plotting palette and data, and freeze the proposed 48-start Biq Mac plan before launch. The inference and plotting modules draw on E059. See [Biq Mac and inference provenance](provenance/E059_E061.md).

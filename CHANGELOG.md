@@ -1,19 +1,11 @@
 # Changelog
 
-## 0.1.0.dev2
-- Set 48 paired starts on both benchmarks; common master seed 2026, distinct graph/start streams and method-independent initializations.
-- Derive dry-run counts from the draft YAML, and record and verify shared initial-normal and partition hashes.
-- Preserve the active E058 workflow unchanged.
+## 0.1.0
 
-## 0.1.0.dev1
-- Correct SNAP/DIMACS10 rank to 100, expose explicit solver rank and enforce benchmark policy in named graph runs.
-- Pin E058 pilot lineage; distinguish new draft from historical numerical configuration.
-
-## 0.1.0.dev0
-- Separate EVA, rounding and benchmark orchestration.
-- Draft protocol and pinned legacy provenance; no prior numerical results imported.
-- Candidate CPU, CUDA and hybrid paths; smoke execution and basic analysis.
-
-## 0.1.0.dev3
-- Native Biq Mac catalog audit and the draft Native Biq Mac Max-Cut benchmark.
-- Exact conditional signed-rank and Holm adjustment, graph-level paired inference, median and triangular significance plots.
+- Separate EVA, rounding, and benchmark orchestration. Include candidate CPU, CUDA, and hybrid paths, smoke execution, and basic analysis.
+- Organize the draft protocol around nine descriptively named experiments, including the native Biq Mac Max-Cut benchmark and its catalog audit tooling.
+- Use prescribed rank for G-set and rank 100 for SNAP/DIMACS10. Support an explicit solver rank and enforce benchmark rank policy in named graph runs.
+- Use 48 paired starts for G-set and SNAP/DIMACS10 with master seed 2026, distinct graph and start streams, and shared method initializations. Derive dry-run counts from the draft YAML and verify shared initial-normal and partition hashes.
+- Include graph-level exact conditional signed-rank inference with Holm adjustment, median plots, and triangular significance plots.
+- Pin the legacy provenance and preserve the external E058 workflow. The draft campaign starts from fresh factors and seeds.
+- Include the Conda installer and reproduction launcher for Windows 11 x64.

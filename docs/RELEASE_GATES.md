@@ -11,4 +11,5 @@
 - [ ] Complete independent audits, per-direction and per-batch traces, peak RAM/VRAM, equal-time analysis, convergence bands, missing coverage reports and figure rebuild. Current analysis is terminal-only paired bootstrap for complete cohorts. Timing excludes JIT warm-up for arc methods; full timing validation pending.
 - [ ] Test clean install with exact dependency lock, production pipelines, all figure/table builds, manuscript compilation and publication package. The main paper run is blocked deliberately.
 
-Revision 3 gates: audit native Biq Mac archive and certified references; approve 48-start expansion; verify cohort coverage before inference; reconcile exact publication palette and plot layout with current manuscript; validate timing and display horizons without changing measurements.
+- [ ] Audit the native Biq Mac archive and certified references and approve the proposed 48-start design.
+- [ ] Verify cohort coverage before inference, reconcile the publication palette and plot layout with the manuscript, and validate timing and display horizons using the recorded measurements.

@@ -1,6 +1,6 @@
 # Hyperplane Sweep
 
-Development migration for a reproducible weighted Max-Cut (k=2) study. The scientific protocol is **draft**, not frozen; no new publication results are claimed. Original exploratory repository: https://github.com/heri-espino/maxkcut. New numerical campaign starts from fresh factors and seeds after validation.
+Hyperplane Sweep 0.1.0 is the first project version for a reproducible weighted Max-Cut (k=2) study. The scientific protocol is **draft**, not frozen; no new publication results are claimed. Original exploratory repository: https://github.com/heri-espino/maxkcut. New numerical campaign starts from fresh factors and seeds after validation.
 
 ## Install and validate
 
@@ -68,9 +68,8 @@ See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/R
 | [Native Biq Mac Max-Cut benchmark](experiments/biqmac_native_maxcut/README.md) | [Results](results/biqmac_native_maxcut/README.md) |
 | [Graph-level paired inference](experiments/paired_inference/README.md) | [Results](results/paired_inference/README.md) |
 
-## Benchmark rank policy
+## Benchmark plan
 
-G-set uses the prescribed rank; all 15 SNAP/DIMACS10 graphs use rank 100. Both benchmarks use 48 paired rounding starts with master seed 2026; 20,448 G-set + 4,320 SNAP/DIMACS10 = 24,768 trajectories in one primary regime. Each graph/start derives a distinct stream shared by all six methods. The current E058 pilot is external development evidence, not imported results. See [E058 provenance](provenance/E058_RANK100.md).
+The draft uses the prescribed rank for G-set and fixed rank 100 for all 15 SNAP/DIMACS10 graphs. Both cohorts use 48 paired rounding starts with master seed 2026. Each graph and start has a distinct stream shared across all six methods. The [E058 pilot](provenance/E058_RANK100.md) documents external development evidence.
 
-## Development revision 3
-Adds native Biq Mac (178 graphs, proposed 48 paired starts), exact graph-level Wilcoxon/Holm inference and E059-inspired median and significance plots. Total proposed primary campaign: 264 factors and 76,032 trajectories (51,264 Biq Mac plus 24,768 G-set/SNAP). See `provenance/E059_E061.md`. Full execution remains blocked. Historical pilot evidence is not new numerical evidence.
+The draft also proposes 48 paired starts for each of the 178 native Biq Mac graphs, pending the catalog and reference audit. Across the three cohorts, the proposed primary campaign totals 264 factors and 76,032 trajectories, comprising 20,448 for G-set, 4,320 for SNAP/DIMACS10, and 51,264 for Biq Mac. The repository includes exact graph-level Wilcoxon inference with Holm adjustment and median and significance plots. See the [Biq Mac and inference provenance](provenance/E059_E061.md) and [release gates](docs/RELEASE_GATES.md).
