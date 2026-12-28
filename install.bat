@@ -12,10 +12,10 @@ rem Use Conda Forge for the channel check before Conda reads environment.yml.
 set "CONDA_DEFAULT_CHANNELS=https://conda.anaconda.org/conda-forge"
 call "%HYPERPLANE_SWEEP_CONDA_BAT%" env update --file environment.yml
 if errorlevel 1 goto failed
-call "%HYPERPLANE_SWEEP_CONDA_BAT%" run --no-capture-output --name hyperplane-sweep python reproduce.py --help >nul
+call "%HYPERPLANE_SWEEP_CONDA_BAT%" run --no-capture-output --name hyperplane-sweep hyperplane-sweep --help >nul
 if errorlevel 1 goto failed
 
-echo Installation complete. Run reproduce.bat --profile smoke to validate the setup.
+echo Installation complete. Production runs require a physical NVIDIA CUDA GPU. Verify with nvidia-smi and hyperplane-sweep hardware before running.
 popd
 exit /b 0
 

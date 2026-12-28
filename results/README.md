@@ -1,3 +1,3 @@
-# Results — new campaign only
+# Results
 
-The subdirectories use the same names as the [experiment folders](../README.md#experiments). No old numerical results are copied. For each graph/start/method retain scalar traces, packed best partition, checksummed receipt, raw score and stop status. EVA factors and current checkpoints belong in approved persistent storage, with manifests in Git. `validation/` is local disposable development evidence. Do not label partial coverage as complete.
+Completed graph-level campaign bundles are published here by the distributed worker. Each graph is committed atomically under `results/<benchmark>/<campaign-id>/graphs/<graph>/`. Only verified, immutable graph bundles belong in this directory. Do not commit local checkpoints, EVA factor arrays, temporary files, or package-development test outputs. Git LFS is prohibited.

@@ -1,4 +1,4 @@
-"""Adapted from legacy EVA local-field update; independent color rows."""
+"""Parallel local-field coordinate update over independent color rows."""
 import numpy as np
 from numba import njit,prange
 

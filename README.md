@@ -1,75 +1,513 @@
 # Hyperplane Sweep
 
-Hyperplane Sweep 0.1.0 is the first project version for a reproducible weighted Max-Cut (k=2) study. The scientific protocol is **draft**, not frozen; no new publication results are claimed. Original exploratory repository: https://github.com/heri-espino/maxkcut. New numerical campaign starts from fresh factors and seeds after validation.
+**Version:** 0.8.0
+**Problem:** weighted Max-Cut with two parts (`k = 2`)
+**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default.
 
-## Install and validate
+Hyperplane Sweep solves a vector relaxation of weighted Max-Cut using EVA and then compares six rounding algorithms: **GW, KMeansNM, HS, CHS, PHS32 and PHS96**. The campaign runner performs EVA once per graph, reuses that factor across all seed IDs and methods, saves complete trajectories and provenance, and independently verifies the resulting cuts.
 
-### Windows 11 with Conda
+> **Mandatory production backend.** Every production `run` and `worker` command requires a physical NVIDIA CUDA GPU. The program checks the driver/runtime and physical device before fetching benchmark data or creating experiment output, then performs a rank-specific VRAM preflight before each EVA solve. If CUDA is unavailable, simulator-only, cannot initialize, or cannot fit the factor/graph/workspace plus safety reserve, the run aborts with an error. There is no CPU EVA fallback, automatic backend selection, hybrid production backend, rank reduction or precision reduction. CPU is used for parallel rounding, graph loading, objective/score auditing and independent verification. CUDA simulator tests validate kernel logic only; physical-GPU parity, memory behavior and speed remain release gates. See [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
-On Windows 11 x64, install Miniconda if you do not already have Conda. You can use WinGet or the [official Windows Miniconda installer](https://docs.conda.io/projects/conda/en/stable/user-guide/install/windows.html).
+## 1. Install
+
+### Windows 11 / Conda
 
 ```powershell
 winget install --id Anaconda.Miniconda3 --exact
-```
-
-Open Windows Terminal in the repository folder and run these commands.
-
-```powershell
 .\install.bat
-.\reproduce.bat --profile smoke
-.\reproduce.bat --profile smoke --resume
-.\reproduce.bat --profile paper --dry-run
 ```
 
-`install.bat` creates or updates the `hyperplane-sweep` environment from `environment.yml` and installs the project with its test and analysis dependencies. The scripts look for Conda on `PATH` and in common per-user and system install locations. For a custom installation, use its Conda Prompt. `reproduce.bat` activates the project environment for that invocation, or uses your active Python virtual environment if you have one.
-
-### With Python and venv
+### Python / virtual environment
 
 ```bash
 python -m venv .venv
-# activate the environment; on Windows use .venv\Scripts\activate
-python -m pip install -e ".[test,analysis]"
+# Activate the environment; on Windows: .venv\Scripts\activate
+python -m pip install -e ".[cuda,test,analysis]"
 python -m pytest -q
-python reproduce.py --profile smoke
-python reproduce.py --profile smoke --resume
-python reproduce.py --profile paper --dry-run
 ```
 
-CUDA prototype: `python -m pip install -e ".[cuda12]"` and `python reproduce.py --profile smoke --backend cuda --output results/validation/cuda`. A CUDA device/driver is required. Hybrid and memmap are experimental. The paper profiles deliberately reject execution until the release gates are completed. No old local data are required for CPU smoke tests.
+The CUDA extra installs `numba-cuda`; it does not install an NVIDIA driver. A compatible physical NVIDIA GPU and driver are mandatory for production execution. Verify the device before a run:
 
-## Where things live
+```bash
+python -c "from numba import cuda; print(cuda.is_available())"
+hyperplane-sweep hardware
+```
+
+A `True` device check confirms availability, not performance or scientific validation. Production commands reject CUDA simulator mode and abort if device initialization or graph-specific VRAM preflight fails.
+
+## 2. One-command execution
+
+### Single-machine execution
+
+For a single-graph run (physical NVIDIA CUDA GPU required), the canonical CPU worker count is 32. In PowerShell, set `NUMBA_NUM_THREADS` before Python starts:
+
+```powershell
+$env:NUMBA_NUM_THREADS = "32"
+```
+
+```powershell
+# One G-Set graph, all 31 paired seeds and all six methods
+hyperplane-sweep run --benchmark gset --graphs G1 --threads 32
+
+# Selected G-Set graphs
+hyperplane-sweep run --benchmark gset --graphs G1,G2,G3 --threads 32
+
+# SNAP/DIMACS10; EVA rank is fixed at 100
+hyperplane-sweep run --benchmark snap_dimacs10 --graphs amazon,dblp --threads 32
+
+# Native weighted Max-Cut instances from BiqMac
+hyperplane-sweep run --benchmark biqmac --graphs all --threads 32
+```
+
+The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v5.
+
+For each graph, the program verifies and loads the graph, solves and audits EVA once, then runs all six rounding methods for each paired seed. It saves complete EVA and rounding traces, final partitions, receipts, event records, checksums and hardware/software metadata. It only marks the graph complete after independent verification passes.
+
+### Six-VM distributed execution
+
+For the definitive campaigns, use the `worker` command. Each of the six VMs receives a stable worker index from `0` through `5`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
+
+First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all six VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
+
+```bash
+git status --short          # must be empty
+git rev-parse HEAD          # record this source commit
+git push origin HEAD       # ensure the source commit is on GitHub
+git tag -a hyperplane-sweep-experiment001-source -m "Experiment001 source and protocol"
+git push origin hyperplane-sweep-experiment001-source
+# On each of the other VMs:
+git fetch --tags
+git checkout hyperplane-sweep-experiment001-source
+git status --short          # must be empty
+```
+
+Configure GitHub write authentication after pinning the source. The worker uses the existing `origin` remote and publishes ordinary Git blobs directly to the repository; Git LFS is explicitly disabled for `results/`.
+
+```bash
+# Run once on each VM to configure the Git credential helper
+ gh auth login --hostname github.com --scopes repo
+ gh auth setup-git
+ git remote -v
+```
+
+All six VMs must use the same campaign ID, benchmark, graph selection, worker count, seed IDs, master seed, thread count, backend policy, protocol, publication repository/branch and source commit. Only `--worker-id` and `--worker-index` differ. Use each index exactly once:
+
+| VM | `--worker-id` | `--worker-index` |
+|---|---|---:|
+| VM 1 | `vm01` | 0 |
+| VM 2 | `vm02` | 1 |
+| VM 3 | `vm03` | 2 |
+| VM 4 | `vm04` | 3 |
+| VM 5 | `vm05` | 4 |
+| VM 6 | `vm06` | 5 |
+
+```powershell
+# Set before Python/Numba starts; use the same setting on all six VMs.
+$env:NUMBA_NUM_THREADS = "32"
+# VM 01 (repeat on the other VMs with their unique ID and index)
+hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
+  --graphs all --worker-id vm01 --worker-index 0 `
+  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+```
+
+`--max-graphs 3` means that this invocation publishes at most three newly completed graphs from that VM's deterministic round-robin shard. For example, VM 1 receives registry positions 0, 6, 12, ... rather than necessarily receiving consecutive G1, G2, G3; this spreads large and small instances across workers. Run the exact same command again after restarting the VM: the worker checks GitHub first, skips every graph already published, resumes any interrupted local graph from its checkpoints, and continues with the next assigned graph. Remove `--max-graphs` to let the worker process its entire shard.
+
+For another benchmark, all six workers use the same campaign ID and options, changing only the benchmark and worker index:
+
+```powershell
+hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
+  --graphs all --worker-id vm01 --worker-index 0 `
+  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+
+hyperplane-sweep worker --benchmark biqmac --campaign-id experiment001 `
+  --graphs all --worker-id vm01 --worker-index 0 `
+  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+```
+
+CUDA is mandatory; there is no flag to disable the requirement and no CPU fallback. Every VM must pass the physical-device/driver preflight and each graph must pass its rank-specific VRAM preflight. If a VM cannot fit the prescribed rank and precision, it must not run that graph. Do not silently change rank, precision or backend.
+
+The CPU performs rounding, graph loading, scoring and verification while CUDA solves EVA. The canonical rounding worker count is **32 logical CPU workers**. Set `NUMBA_NUM_THREADS=32` before Python starts and pass `--threads 32` to all six workers. The runner checks CPU affinity and Numba's configured maximum; it refuses to silently cap a requested count. PHS32 evaluates 32 candidates with up to 32 concurrent CPU workers. PHS96 evaluates 96 candidates in three waves of 32 using the same persistent pool. GW, HS and CHS each evaluate one candidate per iteration; they do not spawn 32 candidate tasks. KMeansNM performs one Lloyd update per iteration. BLAS is limited to one thread to avoid nested oversubscription. No hybrid CPU/GPU EVA path is part of the production implementation. Enable Windows Time/NTP on all six VMs: process durations use monotonic clocks, while cross-shutdown graph calendar time uses UTC timestamps. Hardware receipts record NTP synchronization status/source at the start and end of each graph. On Windows, inspect `w32tm /query /status`; a `Local CMOS Clock` source or unknown synchronization status must be resolved before the definitive campaign.
+
+**Shutdown and reset semantics:**
+
+- An ordinary VM shutdown preserves local checkpoints. On restart, the same worker command resumes an interrupted graph from its last valid EVA/rounding checkpoint.
+- A complete VM storage reset destroys any unpublished partial graph. The worker re-reads the GitHub campaign and graph completion markers, skips all committed graphs, and recomputes only unfinished graphs from EVA.
+- A graph is considered durable only after its verified graph bundle has been committed and fetched back from GitHub successfully. If publication fails, the local graph remains complete but is not marked remotely complete; rerunning the command retries publication without recomputing its completed trajectories.
+
+If a worker is permanently lost, reassign its unfinished graphs only after confirming that the original worker is stopped. Keep the campaign selection unchanged and use a new worker ID:
+
+```powershell
+hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
+  --graphs all --reassign-graphs G1,G7,G13 --worker-id RECOVERY-VM `
+  --worker-index 0 --worker-count 6 --fetch-missing
+```
+
+Monitor published coverage from any cloned worker repository:
+
+```bash
+hyperplane-sweep remote-status --benchmark gset --campaign-id experiment001 --graphs all
+```
+
+The default publication branch is `main`. If branch protection prevents direct worker pushes, use an unprotected results branch consistently on all VMs, for example `--branch experiment-results`. Concurrent graph commits use fetch/rebase/retry; the publisher never force-pushes or overwrites an existing completed graph. Each graph is one atomic commit containing all 31 seeds × six methods (186 trajectories by default), final packed partitions, iteration histories, receipts, hardware/software metadata, graph-level start/finish/calendar timing, verification and a SHA-256 artifact manifest. `remote-status` also reports the publication commit and timestamp. EVA factor arrays and active checkpoints remain local to the VM. No Git LFS is used. Oversized artifacts are automatically split into checksummed 40 MiB ordinary-Git chunks and reassembled by verifiers; any residual blob above 90 MiB is rejected. `remote-status` reports total graph-bundle payload bytes for storage-growth monitoring (excluding Git pack/history overhead).
+
+### Inspect and independently verify published results
+
+```bash
+# Ensure the original graph is locally available to the verifier
+hyperplane-sweep fetch --benchmark gset --graphs G1
+
+# Verify published artifacts, paired seeds, all final partitions and cut scores
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1
+
+# Re-solve EVA, compare its factor/objective and verify initial projections
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --recompute-eva
+
+# Re-solve EVA and replay all six methods to their recorded native iteration counts
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --replay
+```
+
+The published bundle includes initial and final partitions so an independent verifier can recompute every cut directly from the original graph. It deliberately excludes the EVA factor; `--recompute-eva` reconstructs it from the frozen graph, protocol, source and PCG64 factor stream. Before `--recompute-eva` or `--replay`, check out the exact source tag/commit recorded in `campaign.json` and ensure `git status --short` is empty; the verifier rejects a different or dirty source checkout. Exact factor/trajectory replay is expected only when the source, backend and numerical environment reproduce the original computation. On different GPU hardware, the verifier also reports numerical objective agreement; bitwise equality is not promised across devices.
+
+For local inspection, use `hyperplane-sweep status --run-dir ...`, `verify --run-dir ...`, `verify --run-dir ... --replay` and `report --run-dir ...`.
+
+## 3. Mathematical problem and EVA relaxation
+
+### 3.1 Weighted Max-Cut
+
+Let `G = (V, E, w)` be an undirected weighted graph with `n = |V|` vertices and edge weights `w_ij`. A cut is a binary assignment `x_i in {0,1}`. Its weight is
+
+\[
+C(x)=\sum_{(i,j)\in E} w_{ij}\,\mathbf 1[x_i\ne x_j].
+\]
+
+The graph loader retains signed and real-valued weights. The solver's cut scorer independently recomputes this expression from the original parsed graph.
+
+### 3.2 Vector relaxation
+
+For a prescribed embedding rank `p`, EVA maintains one unit vector `y_i in R^p` per vertex, with `||y_i||_2 = 1`. The implemented factor objective is
+
+\[
+F(Y)=\frac12\sum_{(i,j)\in E}w_{ij}\left(1-y_i^\top y_j\right),
+\qquad Y=(y_1,\ldots,y_n)^\top.
+\]
+
+The benchmark rank policy is:
+
+| Benchmark | EVA rank |
+|---|---|
+| G-Set | `p = min(n, ceil(sqrt(2(n+1))))` |
+| SNAP/DIMACS10 | Exactly `p = 100` |
+| Native BiqMac Max-Cut | `p = min(n, ceil(sqrt(2(n+1))))` |
+
+The implementation never silently reduces rank or precision. Production EVA is CUDA-only; there is no automatic backend selection or CPU fallback. Missing CUDA, driver failure or insufficient VRAM aborts the graph.
+
+### 3.3 Initialization and coordinate update
+
+The initial factor rows are independent standard-Gaussian vectors normalized to the unit sphere:
+
+\[
+y_i^{(0)}=\frac{z_i}{\lVert z_i\rVert_2},\qquad z_i\sim\mathcal N(0,I_p).
+\]
+
+For vertex `i`, define its weighted local field
+
+\[
+h_i=\sum_{j\in N(i)}w_{ij}y_j.
+\]
+
+The coordinate maximizer used by the implementation is
+
+\[
+\boxed{y_i\leftarrow-\frac{h_i}{\lVert h_i\rVert_2}}\quad\text{when }\lVert h_i\rVert_2>10^{-15}.
+\]
+
+If the local field is numerically zero, the previous row is retained. The objective is recomputed after each full sweep. A decrease larger than `1e-7 * max(1, abs(previous_objective))` raises an arithmetic error rather than being accepted silently.
+
+### 3.4 Graph coloring and parallel execution
+
+A deterministic greedy coloring partitions the vertices into independent color classes `C_1,...,C_q`. No two vertices in the same class are adjacent. EVA processes color classes sequentially; within a class, each vertex's local field depends only on rows from other classes, so the rows in the current class can be updated concurrently. This is a multicolor block-coordinate-ascent schedule.
+
+**CPU reference kernel (isolated tests/development only):** `src/hyperplane_sweep/eva/cpu_backend.py` uses Numba-compiled `parallel=True` / `prange` over the vertices in a color class. The production CLI never selects CPU EVA. The factor is stored in float32 by the active protocol; local-field and objective accumulation use float64.
+
+**CUDA backend (parallel implementation; physical-GPU validation pending):** `src/hyperplane_sweep/eva/cuda_backend.py` uses Numba CUDA kernels. For each independent color class:
+
+1. A first kernel launches one CUDA block per vertex row. Threads in that block cooperate over embedding coordinates and compute the weighted local field `h_i` from the CSR adjacency.
+2. A second kernel reduces the squared local-field norm and row dot product within the block, computes the maximum-update cosine, and writes the normalized coordinate maximizer `-h_i / ||h_i||`.
+3. The color classes are still processed sequentially, preserving the multicolor coordinate-ascent schedule; vertices within a class are updated in parallel. A rank-aware workspace bounds local-field staging, so a large class is split into chunks without changing the independent-set update semantics.
+4. The factor and CSR graph stay on the GPU across sweeps. CUDA events measure device elapsed time for color-update work, including kernels and associated row/cosine transfers. At the end of each sweep the factor is copied to host for objective evaluation, convergence auditing and checkpointing. The full-factor copy is included in sweep wall time but is outside the CUDA-event interval.
+
+The production CUDA backend requires the complete factor, graph CSR arrays and workspace to fit in device memory. It performs a physical-device and graph-specific memory preflight and raises an explicit error when the required allocation plus safety reserve does not fit. Production execution never falls back to CPU and never reduces rank or precision. The CPU EVA kernel is retained only for low-level unit tests/development; the production CLI does not expose it. CPU parallelism is used for the six rounding algorithms, graph loading, objective evaluation and independent verification.
+
+The CUDA kernels have been checked against the CPU update under Numba's CUDA simulator. That validates kernel logic only; a physical NVIDIA GPU is still required to validate driver compatibility, numerical parity, memory use and speed. There is no production hybrid EVA implementation and no claim of simultaneous CPU/GPU coordinate updates.
+
+To run a one-graph production integration test on a supported NVIDIA machine:
+
+```bash
+python -m pip install -e ".[cuda,test,analysis]"
+hyperplane-sweep run --benchmark gset --graphs G1 --seeds 1
+```
+
+Record the GPU model, VRAM, driver and runtime from the campaign metadata. A successful import or simulator test is not evidence of physical-GPU performance or numerical equivalence.
+
+### 3.5 EVA convergence: exact implemented criterion
+
+The active protocol uses these defaults:
+
+| Parameter | Default |
+|---|---:|
+| Minimum sweeps | 50 |
+| Maximum sweeps | 10,000 |
+| Objective comparison window | 20 sweeps |
+| Relative objective tolerance | `1e-5` |
+| Maximum row angular movement | `1e-3` radians |
+| Maximum unit-norm error | `1e-6` |
+| Maximum stationarity angle | `1e-3` radians |
+
+Let `F_t` be the objective after sweep `t`. The relative change over the 20-sweep window is
+
+\[
+\Delta_t=\frac{F_t-F_{t-20}}{\max(1,|F_{t-20}|)}.
+\]
+
+For the latest sweep, let
+
+\[
+\theta_t=\max_i\arccos\!\left(\operatorname{clip}
+  (\left(y_i^{(t-1)}\right)^\top y_i^{(t)},-1,1)\right),
+\]
+
+the largest angular movement of any factor row. Once at least 50 sweeps have completed, the solver declares candidate convergence only if
+
+\[
+-10^{-7}\le\Delta_t\le10^{-5}
+\quad\text{and}\quad
+\theta_t\le10^{-3}.
+\]
+
+It then performs an independent factor audit. Define the maximum unit-row error
+
+\[
+e_{\rm unit}=\max_i\left|\lVert y_i\rVert_2-1\right|
+\]
+
+and the maximum stationarity angle
+\[
+\theta_{\rm stat}=\max_{i:\lVert h_i\rVert_2>10^{-15}}\arccos\!\left(\operatorname{clip}\left(\frac{-y_i^\top h_i}{\lVert y_i\rVert_2\lVert h_i\rVert_2},-1,1\right)\right),
+\]
+between `y_i` and the negative local field `-h_i`, ignoring zero local fields. Convergence is accepted only if
+
+\[
+e_{\rm unit}\le10^{-6},\qquad
+\theta_{\rm stat}\le10^{-3}\text{ radians}.
+\]
+
+All four tests are required. If the solver reaches 10,000 sweeps without passing them, the stop reason is `sweep_limit`, not `converged`, and the rounding stage is not started. A converged factor is a numerically stationary point of this nonconvex factorized problem; it is **not** a certificate of global SDP optimality or a Max-Cut optimum.
+
+EVA checkpoints are written periodically (300 seconds by default) using a two-slot checkpoint protocol with a SHA-256 receipt. The checkpoint stores the factor, sweep count, objective history, per-sweep trace, convergence diagnostics and solver identity. The saved EVA `trajectory.npz` records each sweep's objective, relative-window change, maximum row angle, audit residuals/flags, color-update/objective/audit phase times, sweep wall/CPU time, CUDA-event device time and cumulative wall/CPU/GPU device time. Setup and checkpoint I/O are reported separately in `eva_summary.json`; the first EVA sweep is separately identified and includes any lazy JIT/backend first-use cost.
+
+## 4. The six rounding algorithms
+
+All six methods use the same EVA factor for a graph. For each start, one normalized initial normal `r_0` is generated from a deterministic PCG64 stream, and the initial partition is
+
+\[
+x_i^{(0)}=\mathbf1[y_i^\top r_0>0].
+\]
+
+The same `r_0` and `x^(0)` are passed to every method for that graph/seed. The visible seed IDs are `0..30`; the master seed, stable dataset/graph IDs, stream ID and method code form a documented `SeedSequence` tuple. Initialization uses a shared stream, while proposal and fallback streams are independent per method. The deterministic method execution order is saved in `seed.json` but does not determine random numbers.
+
+### 4.1 GW — Goemans–Williamson random hyperplane
+
+At each round, sample `z ~ N(0,I_p)`, normalize `r = z/||z||`, and assign
+
+\[
+x_i=\mathbf1[y_i^\top r>0].
+\]
+
+The cut is evaluated on the original weighted graph. GW retains the best incumbent seen across sampled hyperplanes. It is a random-hyperplane sampler; it does not perform an angular sweep.
+
+### 4.2 KMeansNM — spherical two-means / Lloyd rounding
+
+Given the current binary labels, calculate the two cluster sums
+
+\[
+s_k=\sum_{i:x_i=k}y_i,\qquad k\in\{0,1\},
+\]
+
+and normalize them to obtain spherical cluster centers `c_0,c_1`. Reassign each vertex according to the sign of
+
+\[
+y_i^\top(c_1-c_0),
+\]
+
+with deterministic tie handling. If a cluster sum is degenerate, the implementation uses a seeded factor row as a fallback center. The algorithm repeats Lloyd assignments and stops immediately when labels are unchanged (`stable_labels`). The best cut incumbent is retained separately from the current Lloyd labels.
+
+### 4.3 HS — Hyperplane Sweep
+
+HS starts from the current unit normal `r`. It samples a Gaussian proposal, projects it onto the tangent space of the sphere at `r`, and normalizes the result:
+
+\[
+v=\frac{z-(z^\top r)r}{\lVert z-(z^\top r)r\rVert},
+\qquad r(\alpha)=\cos\alpha\,r+\sin\alpha\,v.
+\]
+
+Along this great-circle arc, each vertex changes side only when
+
+\[
+y_i^\top r(\alpha)=0.
+\]
+
+The implementation computes and sorts these angular events, groups coincident events, updates the cut incrementally as vertices cross, and evaluates every open interval between consecutive events. It selects the best interval and reconstructs a representative normal at that interval's midpoint. The reconstructed partition and score are independently checked; an invalid reconstruction falls back to the incumbent. This is an exact one-dimensional interval search along the selected arc, not an exhaustive search over all possible hyperplanes in `R^p`.
+
+### 4.4 CHS — centroid-guided Hyperplane Sweep
+
+CHS uses the same exact angular event sweep as HS but changes the tangent direction proposal. When the previous round improved the incumbent, it forms a direction from the normalized difference between the two current cluster centroids, projects that direction into the tangent space at `r`, and normalizes it. If this centroid direction is degenerate, or the previous round did not improve, CHS falls back to a random tangent direction. The purpose is to exploit the geometry of the current partition while retaining the exact one-dimensional sweep for each proposed arc.
+
+### 4.5 PHS32 — 32-direction Parallel Hyperplane Sweep
+
+PHS32 generates 32 random tangent directions at the current incumbent normal and evaluates 32 HS arcs in one batch. All candidates in a batch are evaluated against the same incumbent; the incumbent is not changed midway through the batch. After all candidates finish, the best strict improvement is accepted. Candidate evaluation uses a persistent CPU `ThreadPoolExecutor` with up to 32 workers; the Numba arc kernel releases the GIL, so independent candidate sweeps can execute concurrently. Ties retain the earliest incumbent/candidate under the implementation's strict-improvement rule.
+
+### 4.6 PHS96 — 96-direction Parallel Hyperplane Sweep
+
+PHS96 is the same batched algorithm as PHS32, with 96 tangent directions per iteration. It uses the same persistent 32-worker CPU pool and processes the 96 candidates in three bounded waves of 32. It increases proposal width and work per iteration; it does not change the underlying one-dimensional arc-search procedure.
+
+### 4.7 Common incumbent and score rules
+
+A new candidate replaces the incumbent only when its cut improves by more than `1e-8`. The best partition is retained even if a later current state has a lower cut. At termination, the best partition is rescored independently on the original graph; a mismatch is an error. Each iteration trace records the explicit iteration index, candidate/incumbent cut, per-iteration and cumulative direction/assignment/interval/invalid counters, direct per-iteration and cumulative wall/CPU time, improvement flag, elapsed stagnation, invalid candidates, process RSS and candidate/incumbent partition hashes. PHS candidate directions are secondary work counters; the primary convergence axis is the native algorithm iteration. The receipt records the stop reason, first/last attempt timestamps, stop-detected and finish timestamps, time-to-best, last improvement, configured budget, stop-time and wall-budget overshoot, JIT warm-up and checkpoint I/O.
+
+## 5. Rounding stopping rules and computational comparability
+
+A **native algorithm iteration** is defined as follows:
+
+| Method | One iteration |
+|---|---|
+| GW | One random hyperplane and partition evaluation |
+| KMeansNM | One complete Lloyd assignment/update |
+| HS | One complete hyperplane-arc sweep |
+| CHS | One complete centroid-guided hyperplane-arc sweep |
+| PHS32 | One complete batch of 32 candidates |
+| PHS96 | One complete batch of 96 candidates |
+
+The primary convergence plots use incumbent cut quality against native iteration count. Direction, assignment and interval counts remain secondary work diagnostics. Since a PHS iteration evaluates more candidates than an HS iteration, iteration curves describe algorithmic progress, not equal work. CPU-time and wall-time curves provide the complementary computational-efficiency comparison.
+
+**G-Set and SNAP/DIMACS10:**
+
+- Maximum active algorithm wall time: **1,000 seconds per graph/seed/method**.
+- Iteration patience: **10 consecutive iterations without incumbent improvement**.
+- Elapsed-time patience: **60 seconds without incumbent improvement**.
+- The non-KMeans methods stop only when **both** patience conditions are met, or when the 1,000-second cap is reached.
+- KMeansNM stops when its labels reach a fixed point, subject to the same 1,000-second safety cap.
+- An independently audited certified optimum can stop any method immediately.
+
+The combined stagnation condition is:
+
+\[
+\text{iterations since improvement}\geq10
+\quad\land\quad
+\text{elapsed stagnation}\geq60\text{ seconds}.
+\]
+
+The conjunction prevents a method with very fast iterations from stopping after only a few seconds, while the 1,000-second cap prevents unbounded runs. The stop is checked at completed iteration boundaries; actual stop time and overshoot are recorded.
+
+**Native BiqMac Max-Cut:**
+
+- Maximum active algorithm wall time: **300 seconds per graph/seed/method**.
+- Stop immediately when an explicitly audited certified optimum is reached.
+- KMeansNM may stop earlier at a fixed point.
+- A best-known feasible reference is not a certificate and does not trigger early termination.
+
+All methods accept a new incumbent only when the cut improves by more than `1e-8`. The best partition is retained independently of the current candidate state. The final partition is rescored independently on the original graph.
+
+## 6. Timing semantics
+
+The implementation records separate, non-additive measurements:
+
+- **CPU-seconds:** `time.process_time_ns()` deltas. This is process-wide CPU consumption and includes all threads in this process, including the PHS candidate worker pool. It excludes GPU execution and does not include independent child processes.
+- **Wall-clock seconds:** `time.perf_counter_ns()` deltas. This is real elapsed time.
+- **EVA GPU device seconds:** CUDA-event elapsed time around the device work enqueued during EVA color updates. It is not added to CPU time because host and device work may overlap.
+- **Per-iteration CPU/wall time:** measured directly around candidate generation and the complete native iteration.
+- **Cumulative CPU/wall time:** includes inter-iteration orchestration and telemetry gaps, but excludes JIT warm-up, checkpoint I/O and resume downtime.
+
+Consequently, the sum of per-iteration durations can be lower than the cumulative active algorithm time. This is expected and verified; the two quantities must not be forced to match. Each receipt reports both sums and cumulative totals. The resource monitor also records system-wide GPU utilization and VRAM samples; these are not per-process attribution.
+
+## 7. Benchmarks and input handling
+
+The graph files are not bundled in this source archive. Fetch them explicitly:
+
+```bash
+hyperplane-sweep fetch --benchmark gset --graphs all
+hyperplane-sweep fetch --benchmark snap_dimacs10 --graphs all
+hyperplane-sweep fetch --benchmark biqmac
+```
+
+- **G-Set:** 71 pinned graph identities; raw files are checked against pinned Git blob SHA-1 values.
+- **SNAP/DIMACS10:** 15 graph identities; MatrixMarket files are downloaded and checked against manifest dimensions, with raw and canonical SHA-256 recorded. EVA rank is exactly 100.
+- **BiqMac:** 178 native weighted Max-Cut instances. The native Mac archive is used, not the Biq QUBO formulation. Signed and real-valued edge weights are retained. The archive audit verifies members and parsing; it does not certify optimum values.
+
+Reference cuts are classified as certified optimum, best-known feasible, unavailable or unverified. Only an audited certificate can trigger certified-optimum stopping.
+
+## 8. Results, provenance and verification
+
+Each campaign records:
+
+- `experiment_manifest.json`, `protocol.yaml` and `dataset_manifest.json` (plus a frozen `dataset_registry.csv` when applicable): exact protocol/configuration/source identity, selected graph records, source URLs, raw hashes and registry snapshot;
+- `hardware.json` / `hardware_final.json`: CPU model, core counts, RAM, GPU/VRAM, driver, platform and storage inventory;
+- `environment.json` and `environment-lock.txt`: Python/dependency versions, exact `pip freeze`, BLAS/threadpool details, Git state and source fingerprint;
+- `resource_usage.json`: sampled peak process RSS, system memory availability, CPU utilization, system-wide NVIDIA GPU utilization and VRAM observations;
+- `events.jsonl` plus SHA-256 sidecar: append-only campaign/graph/EVA/seed/method lifecycle events;
+- per graph in a local run directory: raw/canonical graph hashes, EVA factor/checkpoint, convergence diagnostics, per-sweep wall/CPU/CUDA-event device timing and trajectory; published bundles retain the factor hash/receipt and EVA sweep trace, but exclude factor arrays/checkpoints;
+- per seed: explicit ID (`seed-000` through `seed-030`), RNG entropy, initial normal/partition hashes and method execution order;
+- per method: per-iteration candidate/incumbent scores, direction/assignment/interval counts, direct iteration and cumulative CPU/wall times, stagnation, partition hashes, best partition and checksummed receipt;
+- `artifact_manifest.json`: byte sizes and SHA-256 hashes for immutable raw artifacts;
+- `verification.json`: independent factor/objective/feasibility, seed reconstruction, final cut, trace, artifact and coverage audit;
+- `reports/`: regenerable CSV and JSON summaries derived from saved receipts, including CPU-seconds and wall-seconds separately.
+
+NVIDIA VRAM sampling is system-wide `nvidia-smi` telemetry and may include other processes; it is not guaranteed per-process attribution. Published graph bundles use ordinary Git blobs, including packed initial/final partitions and compressed trajectories. EVA factors and active checkpoints remain worker-local. Git LFS is forbidden for `results/`, and the publisher chunks oversized files into 40 MiB parts and rejects any residual blob above 90 MiB. Never store credentials or secrets in result bundles.
+
+Use the inspection commands:
+
+```bash
+hyperplane-sweep hardware
+hyperplane-sweep status --run-dir results/gset/experiment001
+hyperplane-sweep verify --run-dir results/gset/experiment001
+# Replay selected seeds to recompute candidate/incumbent trajectories
+hyperplane-sweep verify --run-dir results/gset/experiment001 --replay-seeds 0,15,30
+# Full deterministic replay (potentially as expensive as the original rounding run)
+hyperplane-sweep verify --run-dir results/gset/experiment001 --replay
+hyperplane-sweep report --run-dir results/gset/experiment001
+```
+
+A partial run may be summarized descriptively, but inferential analysis must not treat incomplete cohorts as complete. The verifier independently recomputes Max-Cut scores from the original graph and saved final partitions. Optional replay regenerates all candidate partitions and scores up to the recorded native iteration count and compares their hashes and traces. Time measurements are not expected to match during replay. The verifier checks direct per-iteration timing intervals, cumulative timing bounds, monotone counters/incumbents, both stagnation thresholds, event log and immutable artifact inventory.
+
+## 9. Software validation and release status
+
+Run the test suite with compiled Numba enabled:
+
+```bash
+PYTHONPATH=src NUMBA_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m pytest -q
+```
+
+The v0.8.0 test suite was not executed during packaging; the validation receipt in `provenance/VALIDATION.md` explicitly records this. Passing software tests does not establish six-VM concurrency on GitHub, full benchmark validity, physical-GPU parity, Windows reproduction or global optimality. The outstanding items are listed in [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
+
+## 10. Repository map
 
 | Location | Purpose |
 |---|---|
-| `src/hyperplane_sweep/eva/` | Relaxation solver and backend/storage/stop policies |
-| `src/hyperplane_sweep/rounding/hyperplane_sweep/` | Exact grouped arc events and three sweep strategies |
-| `src/hyperplane_sweep/rounding/` | GW, spherical K-means, common runner |
-| `src/hyperplane_sweep/benchmarks/` | Seeds, orchestration, persistence and paired analysis |
-| `configs/` | Versioned draft protocol and dataset manifests |
-| `experiments/` | Scientific questions, planned protocols and entry points |
-| `results/` | New evidence only; no legacy output mixed into it |
-| `manuscript/` | New paper scaffold; historical paper linked in provenance |
-| `provenance/` | Pinned historical source map and validation receipts |
-| `docs/` | Protocol, operational guides and release gates |
+| `src/hyperplane_sweep/eva/` | EVA solver, convergence audit and CUDA production backend (CPU kernel for isolated tests) |
+| `src/hyperplane_sweep/rounding/` | Six rounding methods and stopping policies |
+| `src/hyperplane_sweep/benchmarks/` | Dataset registry, graph runner, persistence, verification and reporting |
+| `src/hyperplane_sweep/execution/` | Local campaign runner, six-VM worker, immutable GitHub publisher and published-result verifier |
+| `src/hyperplane_sweep/provenance/` | Hardware/software inventory and resource monitoring |
+| `configs/protocol.yaml` | Sole active experiment protocol |
+| `configs/datasets/` | Benchmark graph manifests |
+| `experiments/` | Sequentially numbered and named experimental records; see [`experiments/README.md`](experiments/README.md) |
+| `results/` | Immutable, verified graph-level campaign outputs |
+| `docs/` | Algorithms, protocol, reproduction, schema, verification contract and release gates |
+| `provenance/` | Current release validation receipt and source integrity manifest |
 
-See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/RELEASE_GATES.md), [handoff](HANDOFF.md), and [source migration](provenance/SOURCE_MAP.md).
+## 11. Algorithm references and source attribution
 
-## Experiments
+- M. X. Goemans and D. P. Williamson, “Improved Approximation Algorithms for Maximum Cut and Satisfiability Problems Using Semidefinite Programming,” *Journal of the ACM*, 42(6), 1995.
+- Rodríguez-Fernández et al., *Computation* 8(3), 75 (2020), DOI: [10.3390/computation8030075](https://doi.org/10.3390/computation8030075), for KMeansNM attribution.
+- Implementation attribution and relevant scholarly references are maintained in [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md). The repository tree contains no development-history snapshots or superseded package inventories.
 
-| Experiment | Results |
-|---|---|
-| [EVA solver validation](experiments/eva_validation/README.md) | [Results](results/eva_validation/README.md) |
-| [G-set rounding benchmark](experiments/gset_rounding/README.md) | [Results](results/gset_rounding/README.md) |
-| [SNAP/DIMACS10 rounding benchmark](experiments/snap_dimacs10_rounding/README.md) | [Results](results/snap_dimacs10_rounding/README.md) |
-| [Fixed direction budget comparison](experiments/fixed_direction_budget/README.md) | [Results](results/fixed_direction_budget/README.md) |
-| [Equal wall-time comparison](experiments/equal_time_budget/README.md) | [Results](results/equal_time_budget/README.md) |
-| [Stopping policy sensitivity](experiments/stopping_sensitivity/README.md) | [Results](results/stopping_sensitivity/README.md) |
-| [Extended direction budgets](experiments/extended_budget/README.md) | [Results](results/extended_budget/README.md) |
-| [Native Biq Mac Max-Cut benchmark](experiments/biqmac_native_maxcut/README.md) | [Results](results/biqmac_native_maxcut/README.md) |
-| [Graph-level paired inference](experiments/paired_inference/README.md) | [Results](results/paired_inference/README.md) |
-
-## Benchmark plan
-
-The draft uses the prescribed rank for G-set and fixed rank 100 for all 15 SNAP/DIMACS10 graphs. Both cohorts use 48 paired rounding starts with master seed 2026. Each graph and start has a distinct stream shared across all six methods. The [E058 pilot](provenance/E058_RANK100.md) documents external development evidence.
-
-The draft also proposes 48 paired starts for each of the 178 native Biq Mac graphs, pending the catalog and reference audit. Across the three cohorts, the proposed primary campaign totals 264 factors and 76,032 trajectories, comprising 20,448 for G-set, 4,320 for SNAP/DIMACS10, and 51,264 for Biq Mac. The repository includes exact graph-level Wilcoxon inference with Holm adjustment and median and significance plots. See the [Biq Mac and inference provenance](provenance/E059_E061.md) and [release gates](docs/RELEASE_GATES.md).
+Before modifying the algorithms or protocol, read [`AGENTS.md`](AGENTS.md), [`HANDOFF.md`](HANDOFF.md), [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md), [`docs/EXPERIMENTAL_PROTOCOL.md`](docs/EXPERIMENTAL_PROTOCOL.md), [`docs/REPRODUCIBILITY_AND_VERIFICATION.md`](docs/REPRODUCIBILITY_AND_VERIFICATION.md) and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).

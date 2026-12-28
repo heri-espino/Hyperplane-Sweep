@@ -1,5 +1,51 @@
 # Agent instructions
 
-Read README, HANDOFF, the draft protocol and release gates first. Treat original MaxKCut as read-only development evidence. Never use its old result files as new experimental inputs. Preserve all new evidence, negative outcomes and failure receipts. Do not change the rank, precision, seeds, budget or convergence policy in response to results. Scientific changes require a new protocol version and affected cohort reruns. Avoid automated merge, destructive cleanup and compute launches without authorization. Run tests, document exact commit and environment, commit and push only to the designated new repository after owner access is granted. Do not claim backend equivalence or publication readiness without evidence. Do not store secrets or unbounded binary factors in Git.
+## Repository-first workflow
 
-Benchmark ranks: G-set prescribed rank, SNAP/DIMACS10 fixed 100. Never silently substitute the prescribed rank for a SNAP graph. E058 is development evidence, with separate diagnostic ranks and start counts; no modification or dispatch of that historical workflow.
+Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
+
+## Canonical scientific protocol
+
+- `configs/protocol.yaml` is the only active protocol. Canonical rounding seed IDs are exactly `0,1,2,...,30`; master seed 2026 is a separate PCG64 root.
+- One EVA factor is solved per graph and shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
+- G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. Never silently change rank or precision.
+- All six methods share each seed's initial normal and partition. Proposal/fallback RNG streams are method-specific and keyed by stable integer codes; do not use Python `hash()`.
+- G-Set/SNAP use the protocol's equal active wall-clock budget per trajectory. BiqMac uses ten elapsed-time stagnation windows plus a safety cap. Do not compare method-specific round counts as equal compute.
+- EVA convergence requires the objective-window, maximum angular update, unit-norm and stationarity criteria in the README/protocol. A sweep limit is not convergence.
+
+## Mandatory production GPU policy
+
+- Every production `run` and `worker` execution requires a physical NVIDIA CUDA device and a successful per-graph VRAM preflight before EVA starts.
+- There is no automatic backend selection, CPU EVA fallback, rank reduction, precision reduction or storage-mode substitution. If CUDA is missing, the simulator is active, driver initialization fails or VRAM is insufficient, abort with a clear error before the graph run starts.
+- Production EVA backend is CUDA only. The CPU implementation remains available for isolated unit tests and low-level development only; the CLI does not expose a CPU production mode.
+- CPU is used for parallel rounding, graph loading, objective/score auditing, statistics and independent verification. Do not claim concurrent CPU/GPU EVA updates.
+- The experimental hybrid EVA implementation is not part of this repository's production architecture and must not be reintroduced without explicit review and physical validation.
+
+## Six-VM execution and durable results
+
+- Use `hyperplane-sweep worker` for distributed campaigns. Commit and tag the exact source/protocol first; workers require a clean Git working tree and bind the exact source commit into campaign identity.
+- All six VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository and branch. Only worker ID and worker index differ.
+- Default assignment is deterministic registry-order round robin over six workers. A graph is completed on one worker from EVA through all six methods.
+- GitHub is the durable source of truth for completed graphs. Each complete, independently verified graph is published in one atomic ordinary-Git commit under `results/<benchmark>/<campaign-id>/graphs/<graph>/`.
+- A graph is durable only after `COMPLETED.json` and the artifact SHA-256 manifest have been fetched back and verified. Never mark a local-only result as durable.
+- Ordinary shutdown resumes from worker-local checkpoints. A full local-storage reset skips graphs already committed to GitHub and recomputes only unfinished graphs from EVA. Do not claim recovery of unpublished partial work after its only local checkpoint has been erased.
+- Reassign unfinished graphs only after the original worker is confirmed stopped. Completed graph paths are immutable; never overwrite them.
+- Git LFS is forbidden for results. Use ordinary Git blobs and the publisher's chunking policy. Never force-push. Keep credentials outside the repository.
+- EVA factor arrays and active checkpoints remain worker-local. Publish factor hashes/diagnostics, initial/final packed partitions, full iteration histories, receipts, hardware/software metadata, verification and artifact checksums.
+
+## Execution and provenance
+
+- Preserve raw inputs or durable source URLs, raw/canonical graph hashes, protocol/source/environment hashes, factor hashes, seed/RNG identities, full EVA and rounding traces, receipts, hardware/environment metadata, event logs, failures and artifact manifests.
+- Record per-sweep/per-round candidate/incumbent values, counters, wall/CPU times, stagnation, time-to-best, stop reason and overshoot. Do not report only final cuts.
+- Distinguish active algorithm time, JIT warm-up, checkpoint I/O and calendar elapsed including resume downtime.
+- Do not run large campaigns without explicit owner authorization and resource preflight.
+- Do not overwrite results. Use sequential `experiment001`, `experiment002`, ... campaign IDs.
+
+## Development hygiene
+
+- Keep EVA and rounding implementations independently testable; campaign orchestration belongs in `execution/`.
+- Add tests for every behavioral change, especially mandatory CUDA failure, seed 0, deterministic streams, pairing, replay, resume, checksum mismatch, concurrent Git pushes, immutable publication, VM reset behavior and stopping policies.
+- Update README, HANDOFF, protocol, algorithm, schema, reproduction, verification and release-gate docs as appropriate.
+- Create numbered experiment records only for actual approved experiments. Do not store package-development history in `experiments/` or `results/`.
+- Run the complete test suite and record the exact command, environment and result. Do not invent validation results.
+- Respect existing branches, PRs and concurrent agents. Never merge without authorization. Commit/push only when explicitly requested and access is available.

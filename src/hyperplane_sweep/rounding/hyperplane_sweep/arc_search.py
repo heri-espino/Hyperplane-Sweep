@@ -1,7 +1,8 @@
-"""Adapted grouped-event signed sweep from E038 (legacy blob 59aaf9b...).
-Searches open intervals, not special zero-measure event-boundary partitions.
+"""Grouped-event signed hyperplane-arc sweep.
+
+Searches open intervals rather than zero-measure event-boundary partitions.
 Every reconstructed candidate is independently scored; unsafe reconstruction
-falls back to the incumbent. This is an adaptation, not byte-identical replay.
+falls back to the incumbent.
 """
 import numpy as np
 from numba import njit

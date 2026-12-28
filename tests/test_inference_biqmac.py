@@ -9,7 +9,7 @@ def test_exact():
     assert signed_rank([0,0])['p_raw']==1
     assert signed_rank([1,-1])['p_raw']==1
     np.testing.assert_allclose(holm([.03,.01,.04]),[.06,.03,.06])
-    assert len(paired_tests(np.ones((3,48,6)),'test'))==15
+    assert len(paired_tests(np.ones((3,31,6)),'test'))==15
 
 def test_native():
     g,m=parse(b'3 3\n1 2 -1.25\n2 3 0\n1 3 2.5\n');assert m==3 and g.m==2 and g.adjacency[0,1]==-1.25

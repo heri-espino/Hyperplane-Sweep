@@ -9,7 +9,7 @@ def prescribed_rank(n):
     return min(n, math.isqrt(2*(n+1)-1)+1)
 
 def benchmark_rank(n, benchmark):
-    """Publication draft rank policy; never silently lower a requested rank."""
+    """Benchmark rank policy; never silently lower a requested rank."""
     if benchmark in ('gset','biqmac'):
         return prescribed_rank(n)
     if benchmark == 'snap_dimacs10':

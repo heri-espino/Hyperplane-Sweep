@@ -1,10 +1,10 @@
-"""Publication display policy adapted from E059; never change measured coordinates."""
+"""Publication display policy; never change measured coordinates."""
 from pathlib import Path
 import numpy as np
 from ..rounding import METHODS
 from .inference import holm
 NAMES=['GW','KMeansNM','HS','CHS','PHS32','PHS96']
-WINDOWS={'gset':((1e-5,10),(90,98)), 'snap_dimacs10':((.1,1000),(100,100.25))}
+WINDOWS={}
 
 def median_plot(x,y,cohort,output,colors=None):
     import matplotlib.pyplot as plt
@@ -14,7 +14,7 @@ def median_plot(x,y,cohort,output,colors=None):
     fig,ax=plt.subplots(figsize=(4.35,2.9)); fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
     keep=x>0
     for i,name in enumerate(NAMES): ax.step(x[keep],y[i,keep],where='post',label=name,**({'color':colors[name]} if colors else {}))
-    ax.set(xscale='log',xlabel='Elapsed rounding time (s)',ylabel='Median reference quality (%)')
+    ax.set(xscale='log',xlabel='Elapsed wall-clock time (seconds)',ylabel='Median reference quality (%)')
     if cohort in WINDOWS:
         xl,yl=WINDOWS[cohort]
         if x[keep][0]>xl[0] or x[-1]<xl[1]: raise ValueError('Display window exceeds measured positive domain; choose a documented new window')
@@ -24,6 +24,60 @@ def median_plot(x,y,cohort,output,colors=None):
     for side in ('left','bottom'): ax.spines[side].set_position(('outward',5))
     fig.legend(*ax.get_legend_handles_labels(),ncol=6,loc='upper center',fontsize=7.5,frameon=False)
     save(fig,output)
+
+
+def median_iteration_plot(iterations, y, output, colors=None):
+    """Plot median incumbent quality against each method's native iterations."""
+    import matplotlib.pyplot as plt
+    x = np.asarray(iterations, float)
+    values = np.asarray(y, float)
+    if (x.ndim != 1 or values.shape != (6, len(x)) or len(x) == 0
+            or not np.isfinite(x).all() or not np.isfinite(values).all()
+            or x[0] != 0 or np.any(np.diff(x) <= 0)):
+        raise ValueError("Invalid native-iteration convergence curves")
+    fig, ax = plt.subplots(figsize=(4.35, 2.9))
+    fig.subplots_adjust(left=.20, right=.965, bottom=.23, top=.82)
+    for i, name in enumerate(NAMES):
+        ax.step(x, values[i], where="post", label=name,
+                **({"color": colors[name]} if colors else {}))
+    ax.set(xlabel="Native algorithm iteration", ylabel="Median reference quality (%)")
+    ax.grid(axis="y", alpha=.2)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.legend(*ax.get_legend_handles_labels(), ncol=6, loc="upper center",
+               fontsize=7.5, frameon=False)
+    save(fig, output)
+
+
+def median_cpu_plot(cpu_seconds, y, output, colors=None):
+    """Plot incumbent quality against cumulative process CPU-seconds."""
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import NullLocator, LogLocator, LogFormatterMathtext
+    x = np.asarray(cpu_seconds, float)
+    values = np.asarray(y, float)
+    if (x.ndim != 1 or values.shape != (6, len(x)) or len(x) == 0
+            or not np.isfinite(x).all() or not np.isfinite(values).all()
+            or x[0] != 0 or np.any(np.diff(x) <= 0)):
+        raise ValueError("Invalid CPU-time convergence curves")
+    keep = x > 0
+    if not np.any(keep):
+        raise ValueError("CPU-time curves require at least one positive CPU-time observation")
+    fig, ax = plt.subplots(figsize=(4.35, 2.9))
+    fig.subplots_adjust(left=.20, right=.965, bottom=.23, top=.82)
+    for i, name in enumerate(NAMES):
+        ax.step(x[keep], values[i, keep], where="post", label=name,
+                **({"color": colors[name]} if colors else {}))
+    ax.set(xscale="log", xlabel="Cumulative process CPU time (CPU-seconds)",
+           ylabel="Median reference quality (%)")
+    ax.xaxis.set_major_locator(LogLocator(base=10))
+    ax.xaxis.set_major_formatter(LogFormatterMathtext())
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.yaxis.set_minor_locator(NullLocator())
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.legend(*ax.get_legend_handles_labels(), ncol=6, loc="upper center",
+               fontsize=7.5, frameon=False)
+    save(fig, output)
 
 def save(fig,output):
     import matplotlib.pyplot as plt

@@ -1,0 +1,227 @@
+# Sole active benchmark protocol. This version defines the v0.8.0 execution policy.
+protocol_id: hyperplane-sweep-protocol-v5
+status: release_candidate_physical_gpu_and_six_vm_validation_pending
+problem: weighted_max_cut_k2
+
+seed_policy:
+  default_seed_count: 31
+  seed_id_first: 0
+  seed_id_last: 30
+  consecutive_seed_ids: true
+  master_seed: 2026
+  generator: PCG64
+  factor_starts_per_graph: 1
+  paired_initial_partition: true
+  same_initial_partition_all_methods: true
+  method_specific_rng_streams: true
+  rng_derivation: SeedSequence(master_seed,dataset_id,graph_id,factor_start,seed_id,stream_id,method_code)
+
+benchmarks:
+  gset:
+    graph_count: 71
+    rank_rule: min(n, ceil(sqrt(2*(n+1))))
+    factor_starts: 1
+    rounding_seeds_default: 31
+    reference_policy: pinned_reference_is_best_known_not_automatically_certified
+  snap_dimacs10:
+    graph_count: 15
+    rank: 100
+    factor_starts: 1
+    rounding_seeds_default: 31
+    reference_policy: pinned_reference_is_best_known_not_automatically_certified
+  biqmac:
+    graph_count: 178
+    rank_rule: min(n, ceil(sqrt(2*(n+1))))
+    factor_starts: 1
+    rounding_seeds_default: 31
+    reference_policy: no_certified_reference_assumed
+
+eva:
+  algorithm: deterministic_multicolor_coordinate_ascent
+  factor_storage: float32
+  accumulation: float64
+  backend: cuda
+  backend_status:
+    cuda: color_class_parallel_one_block_per_vertex_row_threads_over_rank
+    cpu: development_and_unit_test_only_not_production
+  min_sweeps: 50
+  max_sweeps: 10000
+  objective_window_sweeps: 20
+  relative_objective_tolerance: 1.0e-5
+  angular_tolerance_radians: 1.0e-3
+  unit_tolerance: 1.0e-6
+  stationarity_tolerance: 1.0e-3
+  audit_interval_sweeps: 20
+  checkpoint_seconds_default: 300
+  rank_policy: benchmark_specific
+  cuda_workspace_bytes: 134217728
+  no_silent_rank_or_precision_fallback: true
+
+rounding:
+  methods: [gw, kmeans_nm, hs, chs, phs32, phs96]
+  execution_backend: cpu
+  default_workers: 32
+  worker_semantics: logical_cpu_workers_for_candidate_parallel_batches
+  blas_threads: 1
+  gset:
+    regime: combined_patience
+    max_wall_seconds: 1000
+    iteration_patience: 10
+    patience_seconds: 60
+    max_iterations: 500000
+  snap_dimacs10:
+    regime: combined_patience
+    max_wall_seconds: 1000
+    iteration_patience: 10
+    patience_seconds: 60
+    max_iterations: 500000
+  biqmac:
+    regime: time
+    max_wall_seconds: 300
+    max_iterations: 500000
+    stop_on_certified_optimum: true
+    kmeans_fixed_point_stop: true
+  improvement_tolerance: 1.0e-8
+  iteration_semantics:
+    gw: one_random_hyperplane_evaluation
+    kmeans_nm: one_complete_lloyd_assignment_update
+    hs: one_complete_hyperplane_arc_sweep
+    chs: one_complete_centroid_hyperplane_arc_sweep
+    phs32: one_complete_batch_of_32_candidates
+    phs96: one_complete_batch_of_96_candidates
+  parallel_batch_execution:
+    implementation: persistent_thread_pool
+    worker_count: 32
+    numba_arc_kernel: nogil
+    phs32_concurrent_candidates: 32
+    phs96_concurrent_candidates: 32
+    phs96_candidate_waves: 3
+
+execution:
+  backend_default: cuda
+  backend_selection_policy: physical_cuda_required_no_fallback
+  require_cuda_default: true
+  cpu_fallback_allowed: false
+  cuda_simulator_allowed_for_production: false
+  cpu_role: parallel_rounding_graph_loading_objective_auditing_and_independent_verification
+  worker_count_default: 6
+  worker_assignment: stable_round_robin_registry_order
+  max_graphs_per_worker_invocation: optional
+  rounding_workers_default: 32
+  numba_threads_default: 32
+  blas_threads: 1
+  one_graph_start_all_methods_on_same_worker: true
+  checkpoint_every_iterations_default: 10
+  checkpoint_io_in_algorithm_budget: false
+  checkpoint_seconds_default: 30
+  resource_monitor_interval_seconds: 1
+
+storage:
+  atomic_writes: true
+  checksum: SHA-256
+  retain_raw_trajectory: true
+  retain_best_partition: true
+  factor_and_active_checkpoints: worker_local_only
+  completed_graph_results: publish_to_github_repository
+  git_lfs: forbidden
+  ordinary_git_blobs_only: true
+  chunk_bytes: 41943040
+  max_blob_bytes: 94371840
+  no_silent_overwrite: true
+
+resume:
+  ordinary_vm_shutdown: resume_from_local_checkpoints
+  local_storage_reset: skip_remote_completed_graphs_and_restart_incomplete_graphs
+  graph_completion_requires_verified_remote_commit: true
+  partial_graph_checkpoints_published: false
+
+publication:
+  remote: origin
+  branch_default: main
+  unit: one_complete_graph
+  atomic_commit: true
+  completion_marker: COMPLETED.json
+  retry_non_fast_forward_with_fetch_rebase: true
+  force_push: false
+  immutable_graph_paths: true
+  include_eva_factor_arrays: false
+  include_rounding_checkpoints: false
+  include_initial_normals_and_partitions: true
+  include_all_final_partitions: true
+  include_full_iteration_histories: true
+  include_hardware_and_environment: true
+  include_artifact_sha256_manifest: true
+
+telemetry:
+  eva_per_sweep:
+    - objective
+    - relative_objective_window
+    - max_row_angle
+    - unit_norm_error
+    - stationarity_angle
+    - audit_performed
+    - color_update_wall_ns
+    - objective_eval_wall_ns
+    - audit_wall_ns
+    - sweep_wall_ns
+    - sweep_cpu_ns
+    - gpu_device_ns
+    - cumulative_wall_ns
+    - cumulative_cpu_ns
+    - cumulative_gpu_device_ns
+  rounding_per_iteration:
+    - iteration
+    - candidate_cut
+    - incumbent_cut
+    - iteration_wall_ns
+    - iteration_cpu_ns
+    - cumulative_wall_ns
+    - cumulative_cpu_ns
+    - round_directions
+    - round_assignments
+    - round_intervals
+    - improved
+    - stagnation_iterations
+    - stagnation_wall_ns
+    - process_rss_bytes
+    - candidate_partition_sha256
+    - incumbent_partition_sha256
+  receipt_times:
+    - first_started_at_utc
+    - last_attempt_started_at_utc
+    - stop_detected_at_utc
+    - finished_at_utc
+    - algorithm_wall_ns
+    - algorithm_cpu_ns
+    - algorithm_gpu_device_ns
+    - gpu_device_seconds
+    - iteration_wall_ns_sum
+    - iteration_cpu_ns_sum
+    - warmup_wall_ns
+    - checkpoint_io_wall_ns
+    - calendar_elapsed_seconds
+    - time_to_best_seconds
+    - last_improvement_elapsed_ns
+    - stop_overshoot_ns
+    - wall_budget_overshoot_ns
+  event_log: append_only_jsonl_with_final_sha256
+  artifact_inventory: immutable_file_sizes_and_sha256
+
+verification:
+  deterministic_replay_to_recorded_iteration_count: true
+  independent_cut_recomputation: true
+  factor_objective_recomputation: true
+  factor_feasibility_recomputation: true
+  paired_initialization_hashes: true
+  trajectory_checksum: true
+  coverage_required: true
+  iteration_cpu_wall_semantics_checked: true
+  stopping_policy_conjunction_checked: true
+
+analysis:
+  descriptive_csv_json: true
+  convergence_curves_by_iteration: true
+  convergence_curves_by_cpu_seconds: true
+  convergence_curves_by_wall_seconds: true
+  inferential_analysis_requires_complete_verified_cohort: true
+  references_never_assumed_certified: true

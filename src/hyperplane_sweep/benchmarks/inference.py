@@ -1,4 +1,4 @@
-"""E059-compatible exact conditional signed-rank tests; graph is the unit."""
+"""Exact conditional signed-rank tests; graph is the unit of inference."""
 from itertools import combinations
 import numpy as np
 from scipy.stats import rankdata
