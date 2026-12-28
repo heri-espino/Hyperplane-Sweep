@@ -42,6 +42,9 @@ def run_graph(
     graph_name=None, raw_sha256=None, source_url=None, source_format=None,
     expected_vertices=None, expected_edges=None, reference_cut=None,
     reference_status="unverified", certified_optimum=None, certificate_sha256=None,
+    reference_basis=None, reference_source_url=None, reference_table=None,
+    stop_on_reference_optimum=False, reference_tolerance=1e-6,
+    reference_registry_path=None, reference_registry_sha256=None,
     protocol_sha256=None, hardware_fingerprint=None, event_callback=None,
 ):
     """Run one EVA solve and all six rounding methods for each explicit seed ID.
@@ -55,6 +58,27 @@ def run_graph(
         if certificate_sha256 is None:
             raise ValueError("A certified optimum requires an audited certificate SHA-256")
         rounding_config = replace(rounding_config, certified_optimum=float(certified_optimum))
+    if stop_on_reference_optimum:
+        if reference_status != "published_optimum" or reference_cut is None:
+            raise ValueError("Published-optimum stopping requires a published_optimum reference value")
+        if not reference_basis or not reference_source_url or not reference_registry_sha256:
+            raise ValueError("Published-optimum stopping requires source, URL and reference-registry SHA-256")
+        if len(str(reference_registry_sha256)) != 64:
+            raise ValueError("Reference-registry SHA-256 is malformed")
+        rounding_config = replace(
+            rounding_config, reference_target=float(reference_cut),
+            stop_on_reference_target=True, reference_target_tolerance=float(reference_tolerance),
+            reference_target_status="published_optimum", reference_target_source=str(reference_basis),
+            reference_target_source_url=str(reference_source_url),
+            reference_target_registry_sha256=str(reference_registry_sha256),
+        )
+    else:
+        rounding_config = replace(
+            rounding_config, reference_target=None, stop_on_reference_target=False,
+            reference_target_tolerance=float(reference_tolerance), reference_target_status=None,
+            reference_target_source=None, reference_target_source_url=None,
+            reference_target_registry_sha256=None,
+        )
     if benchmark is not None:
         expected = benchmark_rank(graph.n, benchmark)
         if eva_config.rank is not None and eva_config.rank != expected:
@@ -113,6 +137,13 @@ def run_graph(
         "source_format": source_format, "expected_vertices": expected_vertices,
         "expected_edges": expected_edges, "reference_cut": reference_cut,
         "reference_status": reference_status,
+        "reference_basis": reference_basis,
+        "reference_source_url": reference_source_url,
+        "reference_table": reference_table,
+        "reference_registry_path": reference_registry_path,
+        "reference_registry_sha256": reference_registry_sha256,
+        "stop_on_reference_optimum": bool(stop_on_reference_optimum),
+        "reference_tolerance": float(reference_tolerance),
         "certified_optimum": certified_optimum,
         "certificate_sha256": certificate_sha256,
         "reference_used_as_certified_optimum": certified_optimum is not None and certificate_sha256 is not None,
@@ -275,6 +306,13 @@ def run_graph(
                     "source_sha256": identity["source_sha256"],
                     "protocol_sha256": protocol_sha256,
                     "reference_cut": reference_cut, "reference_status": reference_status,
+                     "reference_basis": reference_basis, "reference_source_url": reference_source_url,
+                     "reference_table": reference_table, "reference_registry_path": reference_registry_path,
+                     "reference_registry_sha256": reference_registry_sha256,
+                     "stop_on_reference_optimum": bool(stop_on_reference_optimum),
+                     "reference_target": float(reference_cut) if stop_on_reference_optimum else None,
+                     "reference_target_tolerance": float(reference_tolerance) if stop_on_reference_optimum else None,
+                     "reference_target_reached": rec.get("stop_reason") == "published_optimum_reached",
                     "certified_optimum": certified_optimum,
                     "certificate_sha256": certificate_sha256,
                     "reference_quality_percent": (100.0 * rec["best_cut"] / reference_cut) if reference_cut not in (None, 0) else None,
