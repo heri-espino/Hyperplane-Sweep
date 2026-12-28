@@ -51,6 +51,21 @@ def _calendar_elapsed_seconds(started_at, finished_at):
         return None
 
 
+def _published_optimum_reached(best, config):
+    """Check a published target without mislabelling it as a certificate."""
+    if not config.stop_on_reference_target:
+        return False
+    delta = float(best) - float(config.reference_target)
+    tolerance = float(config.reference_target_tolerance)
+    if delta > tolerance:
+        raise ArithmeticError(
+            "Observed cut exceeds the published BiqMac optimum by more than "
+            f"the configured tolerance: best={best}, target={config.reference_target}, "
+            f"tolerance={tolerance}. Check graph identity, objective convention and reference mapping."
+        )
+    return delta >= -tolerance
+
+
 def _run_rounding_impl(
     graph, y, method, initial, proposal_rng, fallback_rng,
     config=RoundingConfig(), *, checkpoint_callback=None, resume_state=None, candidate_executor=None,
@@ -66,6 +81,24 @@ def _run_rounding_impl(
         raise ValueError("Invalid rounding profile")
     if c.certified_optimum is not None and not np.isfinite(c.certified_optimum):
         raise ValueError("Certified optimum must be finite")
+    if not np.isfinite(c.reference_target_tolerance) or c.reference_target_tolerance <= 0:
+        raise ValueError("Published-reference tolerance must be finite and positive")
+    if c.stop_on_reference_target:
+        if c.certified_optimum is not None:
+            raise ValueError("Do not mix a published reference target with a separate certified-optimum target")
+        if c.reference_target is None or not np.isfinite(c.reference_target):
+            raise ValueError("Reference-target stopping requires a finite published optimum")
+        if c.reference_target_status != "published_optimum":
+            raise ValueError("Reference-target stopping requires reference_status='published_optimum'")
+        if not c.reference_target_source or not c.reference_target_source_url:
+            raise ValueError("Reference-target stopping requires source and source URL provenance")
+        if not c.reference_target_registry_sha256 or len(c.reference_target_registry_sha256) != 64:
+            raise ValueError("Reference-target stopping requires a SHA-256-pinned reference registry")
+    elif any(value is not None for value in (
+        c.reference_target, c.reference_target_status, c.reference_target_source,
+        c.reference_target_source_url, c.reference_target_registry_sha256,
+    )):
+        raise ValueError("Reference target metadata is present while reference-target stopping is disabled")
     if y.ndim != 2 or y.shape[0] != graph.n or y.shape[1] < 2:
         raise ValueError("Incompatible factor; rank >=2 required")
 
@@ -178,6 +211,8 @@ def _run_rounding_impl(
 
     if not reason and c.certified_optimum is not None and best >= c.certified_optimum - c.optimality_tolerance:
         reason = "certified_optimum"
+    elif not reason and _published_optimum_reached(best, c):
+        reason = "published_optimum_reached"
 
     while not reason:
         elapsed_wall_ns = prior_wall_ns + time.perf_counter_ns() - w0
@@ -288,6 +323,8 @@ def _run_rounding_impl(
             traces[key].append(row[key])
         if c.certified_optimum is not None and best >= c.certified_optimum - c.optimality_tolerance:
             reason = "certified_optimum"
+        elif _published_optimum_reached(best, c):
+            reason = "published_optimum_reached"
         elif stable:
             reason = "stable_labels"
             stable_labels_at_stop = True
@@ -493,6 +530,18 @@ def _run_rounding_impl(
         "wall_budget_overshoot_ns": int(wall_budget_overshoot_ns),
         "peak_rss_bytes": int(np.max(result_trace["rss_bytes"])),
         "certified_optimum_claimed": reason == "certified_optimum",
+        "stop_on_reference_target": bool(c.stop_on_reference_target),
+        "reference_target": float(c.reference_target) if c.stop_on_reference_target else None,
+        "reference_target_tolerance": float(c.reference_target_tolerance),
+        "reference_target_status": c.reference_target_status,
+        "reference_target_source": c.reference_target_source,
+        "reference_target_source_url": c.reference_target_source_url,
+        "reference_target_registry_sha256": c.reference_target_registry_sha256,
+        "published_optimum_reached": reason == "published_optimum_reached",
+        "reference_target_absolute_error": (
+            abs(float(best) - float(c.reference_target))
+            if c.stop_on_reference_target else None
+        ),
         "timing_semantics": (
             "CPU-seconds are process-wide and include threads in this process; wall seconds are monotonic elapsed time. "
             "Cumulative algorithm clocks exclude JIT warmup, checkpoint I/O and resume downtime. Direct iteration "
