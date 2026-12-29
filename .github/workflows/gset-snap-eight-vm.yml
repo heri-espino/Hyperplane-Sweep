@@ -52,7 +52,6 @@ jobs:
       PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
       BASE_BRANCH: ${{ github.ref_name }}
       WORKER_INDEX: ${{ matrix.worker_index }}
-      RUNNER_NAME: ${{ runner.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -85,6 +84,8 @@ jobs:
       - name: Capture physical CUDA, environment and exact G-Set/SNAP shards
         id: capture
         continue-on-error: true
+        env:
+          RUNNER_NAME: ${{ runner.name }}
         shell: powershell
         run: |
           $output = Join-Path $env:RUNNER_TEMP "preflight-$env:WORKER_INDEX.json"
@@ -207,7 +208,6 @@ jobs:
       PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
       BASE_BRANCH: ${{ github.ref_name }}
       WORKER_INDEX: ${{ matrix.worker_index }}
-      RUNNER_NAME: ${{ runner.name }}
       MAX_GRAPHS_PER_VM: ${{ inputs.max_graphs_per_vm || 1 }}
       EXPECTED_SOFTWARE_STACK_SHA256: ${{ needs.preflight-gate.outputs.software_stack_sha256 }}
       EXPECTED_MACHINE_IDS_JSON: ${{ needs.preflight-gate.outputs.machine_ids_json }}
@@ -243,6 +243,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Could not align the existing user-owned Conda environment." }
 
       - name: Revalidate this execution host against the eight-VM gate
+        env:
+          RUNNER_NAME: ${{ runner.name }}
         shell: powershell
         run: |
           $output = Join-Path $env:RUNNER_TEMP "worker-preflight-$env:WORKER_INDEX.json"
