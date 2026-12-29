@@ -1,0 +1,110 @@
+{
+  "backend_policy": {
+    "cpu_fallback": "forbidden",
+    "cpu_role": "parallel rounding, graph loading, objective/score auditing and independent verification",
+    "cuda_simulator": "forbidden_in_production",
+    "physical_nvidia_gpu_required": true,
+    "requested": "cuda",
+    "selected_backend_required": "cuda"
+  },
+  "benchmark": "gset",
+  "campaign_id": "experiment004",
+  "campaign_identity_sha256": "c97e8e730340e7ed6d24458a45c2a8a98d25dc98a002f0e7f1fd0e55f8faf38f",
+  "conda_explicit_lock_sha256": "2618d48ca4c4eb752826c8c8b36c179545de67bd02acce86773c79dbdcbcde91",
+  "created_at_utc": "2026-12-29T08:06:22.359228+00:00",
+  "dataset_registry": {
+    "path": "configs/datasets/gset.csv",
+    "sha256": "07a1319bfcf1b013835c1586bdc593277aec69093df8e9c04da0c66cd6420603"
+  },
+  "environment_fingerprint": "76e1c00795c10cba55f46f14f727ace18ba0ceb09e012c5665feaaf980bd5d7d",
+  "eva_config_requested": {
+    "angular_tolerance": 0.001,
+    "audit_interval_sweeps": 20,
+    "backend": "cuda",
+    "checkpoint_seconds": 300.0,
+    "cuda_workspace_bytes": 134217728,
+    "dtype": "float32",
+    "max_sweeps": 10000,
+    "min_sweeps": 50,
+    "objective_window": 20,
+    "rank": null,
+    "relative_tolerance": 1e-05,
+    "require_cuda": true,
+    "stationarity_tolerance": 0.001,
+    "storage": "resident",
+    "unit_tolerance": 1e-06
+  },
+  "hardware_fingerprint": "89cc65f9517e517af6e585be1f0540e6700af5a225577f44ef7568a3460e8c5e",
+  "master_seed": 2026,
+  "methods": [
+    "gw",
+    "kmeans_nm",
+    "hs",
+    "chs",
+    "phs32",
+    "phs96"
+  ],
+  "protocol_id": "hyperplane-sweep-protocol-v7",
+  "protocol_sha256": "e5010b9d201644193fe7ec392ddf0326f851cff2f6805e43b20972afc5db9d44",
+  "rank_policy": {
+    "biqmac": "min(n, ceil(sqrt(2*(n+1))))",
+    "gset": "min(n, ceil(sqrt(2*(n+1))))",
+    "snap_dimacs10": 100
+  },
+  "rounding_config": {
+    "certified_optimum": null,
+    "checkpoint_every_rounds": 10,
+    "checkpoint_seconds": 30.0,
+    "direction_budget": 100000000,
+    "iteration_patience": 10,
+    "max_rounds": 500000,
+    "optimality_tolerance": 1e-08,
+    "patience_seconds": 60.0,
+    "reference_target": null,
+    "reference_target_registry_sha256": null,
+    "reference_target_source": null,
+    "reference_target_source_url": null,
+    "reference_target_status": null,
+    "reference_target_tolerance": 1e-06,
+    "regime": "patience",
+    "stop_on_reference_target": false,
+    "wall_seconds": 1000.0,
+    "workers": 32
+  },
+  "schema_version": 1,
+  "seed_ids": [
+    0
+  ],
+  "selected_graphs": [
+    {
+      "benchmark": "gset",
+      "certificate_sha256": null,
+      "certified_optimum": null,
+      "dataset_id": 1,
+      "expected_m": null,
+      "expected_n": null,
+      "format": "gset",
+      "graph_id": 5,
+      "metadata": {
+        "git_blob_sha1": "7ae694c3c420f03e09d5acc9311bd451ead47ed5",
+        "status": "pinned_unfetched"
+      },
+      "name": "G5",
+      "reference_basis": "quicopt_feasible_cut",
+      "reference_cut": 11631.0,
+      "reference_registry_path": "data/benchmarks/references/gset-reference-values.csv",
+      "reference_registry_sha256": "70d128484b4589589acddd99fb342e677ec00a7513545dd4bcf8a6c8409d8cf2",
+      "reference_source_url": "https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/supplementary/gset-reference-values.csv",
+      "reference_status": "reported_feasible",
+      "reference_table": "quicopt_feasible_cut",
+      "reference_tolerance": 1e-06,
+      "source_url": "https://raw.githubusercontent.com/heri-espino/maxkcut/abc0a8cbf9729ff58c26b88cb859e2530c19257a/data/G5.txt",
+      "stop_on_reference_optimum": false
+    }
+  ],
+  "source_commit_sha": "cba1986e27a80c1c465701583629541bdec8bd4c",
+  "source_fingerprint_sha256": "4d3d0c1265745fdad933bcba3ec74f4509937ffd13550033895a211e33c84cd8",
+  "source_working_tree_clean": true,
+  "storage_policy": "EVA factors and active checkpoints remain on worker-local storage; completed graph evidence is committed to GitHub",
+  "worker_count": 8
+}
