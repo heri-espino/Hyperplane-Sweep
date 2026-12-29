@@ -41,7 +41,75 @@ All six methods for a graph/seed receive the same normalized initial normal and 
 ## 3. Rank policy
 
 - G-Set: `min(n, ceil(sqrt(2*(n+1))))`.
-- Native BiqMac Max-Cut:
+- Native BiqMac Max-Cut: `min(n, ceil(sqrt(2*(n+1))))`.
+- SNAP/DIMACS10: exactly `p=100`.
+
+An infeasible rank or insufficient resource profile is a recorded error. The runner must never silently lower rank, change factor precision, switch backend or change storage mode.
+
+## 4. EVA solver and convergence
+
+EVA is deterministic multicolor coordinate ascent on unit-row vector factors. It maximizes
+
+\[
+F(Y)=\frac12\sum_{(i,j)\in E}w_{ij}(1-y_i^\top y_j),\qquad \|y_i\|_2=1.
+\]
+
+For each vertex, the weighted local field is `h_i = sum_j w_ij y_j`, and the coordinate maximizer is `y_i <- -h_i / ||h_i||` when the field norm exceeds `1e-15`; otherwise the row is retained. A deterministic greedy coloring partitions vertices into independent sets. Color classes are processed sequentially; vertices within a class are updated in parallel.
+
+Active defaults: float32 factor storage; float64 local-field/objective accumulation; minimum 50 sweeps; maximum 10,000 sweeps; objective window 20 sweeps; relative objective tolerance `1e-5`; maximum row movement `1e-3` radians; unit norm error `1e-6`; stationarity angle `1e-3` radians; independent audit every 20 sweeps and whenever the candidate convergence test is reached.
+
+After the minimum sweep count, candidate convergence requires all of:
+
+\[
+-10^{-7}\le\frac{F_t-F_{t-20}}{\max(1,|F_{t-20}|)}\le10^{-5},
+\qquad \max_i\angle(y_i^{t-1},y_i^t)\le10^{-3}.
+\]
+
+The independent audit must additionally establish:
+
+\[
+\max_i|\|y_i\|_2-1|\le10^{-6},\qquad
+\max_{i:\|h_i\|>10^{-15}}\angle(y_i,-h_i)\le10^{-3}.
+\]
+
+All conditions are conjunctive. A sweep limit, numerical error or interrupted solve is not convergence and must not launch rounding. This is numerical stationarity of the implemented factorized nonconvex problem, not a global SDP or Max-Cut certificate.
+
+Production EVA requires a physical NVIDIA CUDA GPU. CUDA uses color-class-parallel kernels (one block per vertex row, threads over rank coordinates). Missing CUDA, simulator-only execution, driver failure or insufficient VRAM is a hard error. There is no CPU fallback, automatic backend selection, hybrid production backend, rank reduction or precision reduction. The CPU implementation is retained only for isolated low-level tests/development; production CPU work is used for rounding, graph loading, scoring and verification. Physical-GPU numerical parity, memory behavior and performance remain release gates.
+
+## 5. Rounding iterations, CPU parallelism and stopping policies
+
+The six methods are GW, KMeansNM, HS, CHS, PHS32 and PHS96. One native iteration is:
+
+| Method | Iteration definition |
+|---|---|
+| GW | One random hyperplane and partition evaluation |
+| KMeansNM | One complete Lloyd assignment/update |
+| HS | One complete hyperplane-arc sweep |
+| CHS | One complete centroid-guided hyperplane-arc sweep |
+| PHS32 | One complete batch of 32 candidates |
+| PHS96 | One complete batch of 96 candidates |
+
+The primary convergence variable is native iteration count. Candidate directions, intervals, assignments and invalid reconstructions remain secondary work counters. Iteration counts are not equal-work units across methods; therefore quality-versus-iteration curves must be accompanied by quality-versus-CPU-seconds and quality-versus-wall-seconds curves.
+
+The canonical CPU worker count is 32 logical processors. All six VMs must use the same `--threads 32` setting unless a new protocol is approved. PHS32/PHS96 use a persistent 32-worker `ThreadPoolExecutor` over independent candidate arcs. The Numba arc kernel releases the GIL. PHS32 evaluates 32 candidates with up to 32 concurrent workers; PHS96 evaluates 96 candidates in three bounded waves of 32. This is CPU candidate parallelism, not GPU rounding. CUDA is used for EVA only. BLAS threads are limited to one to avoid nested oversubscription.
+
+G-Set and SNAP/DIMACS10:
+
+- Maximum active wall-clock time: 1,000 seconds per method/seed.
+- Iteration patience: 10 consecutive native iterations without incumbent improvement.
+- Elapsed-time patience: 60 seconds without incumbent improvement.
+- GW, HS, CHS, PHS32 and PHS96 stop on stagnation only when **both** patience conditions are met. They also stop at the 1,000-second cap, maximum-round safety limit or an audited certified optimum.
+- KMeansNM stops when labels are unchanged (fixed point), subject to the same 1,000-second cap.
+
+The combined stagnation condition is:
+
+\[
+r-r_{\mathrm{last\ improvement}}\geq10
+\quad\land\quad
+t-t_{\mathrm{last\ improvement}}\geq60\text{ seconds}.
+\]
+
+Native BiqMac Max-Cut:
 
 - The official Biq Mac Library reference registry contains 178 published optimum values, mapped by exact archive filename to Tables 6–10 of the 2007 library.
 - Maximum active wall-clock time: 300 seconds per method/seed.
@@ -50,8 +118,6 @@ All six methods for a graph/seed receive the same normalized initial normal and 
 - If the target is not reached, stop at 300 seconds. KMeansNM may stop earlier at a fixed point.
 - Record the stop reason as published_optimum_reached. This is a hit on a published benchmark target, not an independently generated mathematical certificate.
 - If the computed cut exceeds the published value by more than tolerance, fail the trajectory as a graph/reference/objective-convention mismatch. Do not silently treat an exceeded target as a successful hit.
-
-G-Set and SNAP/DIMACS10 reference files remain descriptive comparison baselines. They do not trigger early stopping: G-Set entries are reported feasible/best-known references (including conditional rows), while SNAP Table 3 values are EVA-derived baselines rather than Max-Cut optima.
 
 All policies are checked at completed iteration boundaries. The last completed iteration may cause a small time-cap overshoot; it is recorded rather than hidden. The incumbent changes only when a cut improves by more than `1e-8`.
 
