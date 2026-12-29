@@ -14,7 +14,7 @@ The immediate task is a physical-GPU integration pilot on PCAG103A-13:
 - Publication target: repository `main`, one atomic commit for the complete graph bundle.
 - BiqMac is explicitly excluded from this pilot and from the current G-Set/SNAP campaign. Its registry and separate implementation remain in the repository but must not be invoked.
 
-The pilot is `results/gset/experiment001/`. It is an infrastructure/reproducibility test, not a statistical cohort. Its immutable source tag is `hyperplane-sweep-gset-experiment001-source`. The pre-existing generic tag `hyperplane-sweep-experiment001-source` points to the pre-campaign `main` commit and must not be retargeted or reused. After it passes, the full G-Set campaign uses `experiment002` (all 71 graphs, seeds 0–30). SNAP/DIMACS10 has its own benchmark-scoped campaign ID and uses rank 100.
+The pilot is `results/gset/experiment001/`. It is an infrastructure/reproducibility test, not a statistical cohort. The exact source commit/tree SHA and protocol, Conda, pip and hardware checksums are retained in an immutable source receipt; no remote source tag is required. The pre-existing generic tag `hyperplane-sweep-experiment001-source` points to the pre-campaign `main` commit and must not be retargeted or reused. After the pilot passes, the full G-Set campaign uses `experiment002` (all 71 graphs, seeds 0–30). SNAP/DIMACS10 has its own benchmark-scoped campaign ID and uses rank 100.
 
 ## Canonical scientific design
 
@@ -90,11 +90,13 @@ Normal shutdown resumes from local atomic checkpoints. If local storage is lost,
 
 ## Workflows and validation
 
-- The G-Set pilot workflow accepts a same-repository pull request targeting `feature/biqmac-published-optimum-stopping`; it checks out the PR head SHA (not the synthetic merge commit). The PR is a draft execution vehicle only and must not be merged without explicit authorization.
-- `.github/workflows/gset-pcag103a13-pilot.yml` is the new manual/commit-gated G1 seed-0 pilot. It targets PCAG103A-13 and publishes to `main`.
+- Pull requests targeting `feature/biqmac-published-optimum-stopping` run CPU regression validation only. The physical PCAG103A-13 job is skipped on pull requests; it requires manual dispatch or the explicit `[run-gset-pilot]` commit token.
+- `.github/workflows/gset-pcag103a13-pilot.yml` checks the PCAG103A-13 hostname as its first runner step, before Conda discovery or modification. Its selector is temporarily generic Windows/self-hosted; replace it with the unique PCAG103A-13 custom label before the next physical dispatch.
+- The pilot workflow pins the exact push/manual commit SHA and writes an immutable source receipt with source commit/tree SHA, protocol checksum, explicit Conda lock hash, pip-freeze hash and hardware-inventory hash. It no longer attempts a remote tag push because the connected GitHub App does not have the required workflow-ref permission.
+- The latest CPU validation on commit `7765b4ce8c55c9ac27ae17aca19f23c9863beedf` passed 80 tests and `compileall` (Actions run [52444247179](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52444247179)). This is software validation only, not eight-VM or scientific evidence.
+- Pilot attempt [52443656348](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52443656348) ran on PCAG103A-13 and passed the hostname, 32-CPU and physical-CUDA checks. It stopped before EVA because the old workflow's remote source-tag push was rejected for missing workflow permission. No EVA solve, rounding trajectory or numerical result was produced; the hardware/Conda inventory artifact was uploaded. Commit `7765b4c` replaces that tag step with the immutable source receipt.
+- Read-only eight-VM preflight code, capture/validation scripts and regression tests are committed. The orchestration workflow is still pending the exact eight custom runner labels and label-to-worker-index mapping. See `docs/VM_RUNNER_PREFLIGHT.md`.
 - The existing BiqMac pilot workflow is not authorized for this campaign; do not use the `[run-biqmac-pilot]` token.
-- The previous CPU validation run on the active feature branch passed 62 tests and `compileall` (Actions run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978)). This is software validation only, not physical-GPU or scientific evidence.
-- A later attempted G-Set branch was mistakenly based on the older `release/v0.8.0` branch; its CPU preflight failed and the GPU job was skipped. It produced no results and must not be treated as validation. The corrected branch must preserve the newer active feature-branch implementation before running the pilot.
 
 ## Required pilot acceptance sequence
 

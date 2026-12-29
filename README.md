@@ -69,26 +69,19 @@ The first G-Set pilot is `experiment001` (G1, seed ID 0); the full 71-graph, 31-
 
 All eight workers must match the stable hardware and software fingerprints recorded in the campaign identity, including GPU model, compute capability, driver, Python package inventory and explicit Conda package lock. A mismatch is a hard failure. See [`docs/DETERMINISM_CONTRACT.md`](docs/DETERMINISM_CONTRACT.md).
 
+Before any numerical campaign, complete the read-only [eight-VM runner preflight](docs/VM_RUNNER_PREFLIGHT.md). It verifies unique runner labels and physical hosts, matching hardware/software fingerprints, the existing Conda environment and explicit package lock, physical CUDA, synchronized Windows time, 32-thread capacity and exact G-Set/SNAP shards. A failed preflight must not start a graph.
+
 For the definitive campaigns, use the `worker` command. Each of the eight VMs receives a stable worker index from `0` through `7`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
 
-First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all eight VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. The generic tag `hyperplane-sweep-experiment001-source` already exists and points to the pre-campaign `main` commit; do not overwrite or reuse it. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
+First, commit the exact source/protocol package to GitHub and record its commit SHA. All VMs must check out that same SHA in a clean Git clone. A remote source tag is not required: the pilot writes an immutable source receipt containing the commit SHA, tree SHA, protocol SHA-256, explicit Conda lock SHA-256, pip-freeze SHA-256 and hardware-inventory SHA-256. The campaign manifest also records the source commit SHA. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree. The pre-existing generic tag hyperplane-sweep-experiment001-source is historical and must not be retargeted or reused. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
 
-```bash
-git status --short          # must be empty
-git rev-parse HEAD          # record this source commit
-git push origin HEAD       # ensure the source commit is on GitHub
-# Choose the benchmark-scoped tag for this campaign:
-# G-Set pilot: hyperplane-sweep-gset-experiment001-source
-# Full G-Set:  hyperplane-sweep-gset-experiment002-source
-# SNAP:        hyperplane-sweep-snap-experiment001-source
-TAG=hyperplane-sweep-gset-experiment001-source
-git tag -a "$TAG" -m "G-Set Experiment001 source and protocol"
-git push origin "$TAG"
-# On each of the other VMs:
-git fetch --tags
-git checkout "$TAG"
-git status --short          # must be empty
-```
+    git status --short
+    SOURCE_SHA=$(git rev-parse HEAD)
+    git push origin HEAD:refs/heads/feature/gset-snap-deterministic-eight-vm
+    # On every VM, check out the exact recorded commit:
+    git fetch origin feature/gset-snap-deterministic-eight-vm
+    git checkout --detach "$SOURCE_SHA"
+    git status --short          # must be empty
 
 Configure GitHub write authentication after pinning the source. The worker uses the existing `origin` remote and publishes ordinary Git blobs directly to the repository; Git LFS is explicitly disabled for `results/`.
 
@@ -109,6 +102,8 @@ All eight VMs must use the same campaign ID, benchmark, graph selection, worker 
 | VM 4 | `vm04` | 3 |
 | VM 5 | `vm05` | 4 |
 | VM 6 | `vm06` | 5 |
+| VM 7 | `vm07` | 6 |
+| VM 8 | `vm08` | 7 |
 
 ```powershell
 # Set before Python/Numba starts; use the same setting on all eight VMs.
@@ -173,7 +168,7 @@ hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 -
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --replay
 ```
 
-The published bundle includes initial and final partitions so an independent verifier can recompute every cut directly from the original graph. It deliberately excludes the EVA factor; `--recompute-eva` reconstructs it from the frozen graph, protocol, source and PCG64 factor stream. Before `--recompute-eva` or `--replay`, check out the exact source tag/commit recorded in `campaign.json` and ensure `git status --short` is empty; the verifier rejects a different or dirty source checkout. Exact factor/trajectory replay is expected only when the source, backend and numerical environment reproduce the original computation. On different GPU hardware, the verifier also reports numerical objective agreement; bitwise equality is not promised across devices.
+The published bundle includes initial and final partitions so an independent verifier can recompute every cut directly from the original graph. It deliberately excludes the EVA factor; `--recompute-eva` reconstructs it from the frozen graph, protocol, source and PCG64 factor stream. Before `--recompute-eva` or `--replay`, check out the exact source commit SHA recorded in `campaign.json` and ensure `git status --short` is empty; the verifier rejects a different or dirty source checkout. Exact factor/trajectory replay is expected only when the source, backend and numerical environment reproduce the original computation. On different GPU hardware, the verifier also reports numerical objective agreement; bitwise equality is not promised across devices.
 
 For local inspection, use `hyperplane-sweep status --run-dir ...`, `verify --run-dir ...`, `verify --run-dir ... --replay` and `report --run-dir ...`.
 
@@ -484,7 +479,7 @@ Run the test suite with compiled Numba enabled:
 PYTHONPATH=src NUMBA_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m pytest -q
 ```
 
-The v0.8.0 test suite was not executed during packaging; the validation receipt in `provenance/VALIDATION.md` explicitly records this. Passing software tests does not establish eight-VM concurrency on GitHub, full benchmark validity, physical-GPU parity, Windows reproduction or global optimality. The outstanding items are listed in [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
+The v0.8.0 test suite was not executed during packaging; the validation receipt in `provenance/VALIDATION.md` explicitly records this. The current deterministic feature branch has since passed 80 automated tests and source compilation (Actions run [52444247179](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52444247179)). This is software validation only; it does not establish eight-VM concurrency on GitHub, full benchmark validity, physical-GPU parity, Windows reproduction or global optimality. The outstanding items are listed in [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
 ## 10. Repository map
 
@@ -522,11 +517,11 @@ The stop reason is published_optimum_reached, not certified_optimum: a published
 
 ### PCAG103A-13 G-Set pilot
 
-The first integration pilot is orchestrated by `.github/workflows/gset-pcag103a13-pilot.yml`. It is restricted to G-Set G1, seed ID 0 and all six rounding methods. The workflow is gated by the commit-message token `[run-gset-pilot]`; it does not fetch, solve or publish BiqMac. The existing BiqMac pilot workflow is disabled for this campaign.
+The first integration pilot is orchestrated by `.github/workflows/gset-pcag103a13-pilot.yml`. It is restricted to G-Set G1, seed ID 0 and all six rounding methods. The physical-GPU job requires manual dispatch or the explicit commit-message token `[run-gset-pilot]`; pull requests run CPU validation only. It does not fetch, solve or publish BiqMac. The existing BiqMac pilot workflow is disabled for this campaign.
 
 **Windows environment requirement:** PCAG103A-13 is not an administrator. The workflow uses the existing user-level Conda environment `hyperplane-sweep`, locates it through `scripts/find-conda.bat`, and runs every Python/project command through `conda run`. It does not use `actions/setup-python`, system Python or system-wide pip on the PCAG runner. The runner provides Windows PowerShell 5.1, so workflow steps use `shell: powershell`. CUDA runtime/toolkit libraries are installed inside the same Conda environment using `environment.pcag103a13.yml`; the NVIDIA driver must already be installed at system level.
 
-The pilot registers the existing Conda `Library/bin` and related DLL directories in each Python process before importing Numba CUDA. It requires a physical NVIDIA GPU, 32 available logical CPUs, `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`. If the CUDA preflight fails, no graph execution is permitted.
+The pilot records an immutable source receipt (commit/tree SHA and protocol, Conda, pip and hardware hashes) without requiring a remote Git tag. It registers the existing Conda `Library/bin` and related DLL directories in each Python process before importing Numba CUDA. It requires a physical NVIDIA GPU, 32 available logical CPUs, `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`. If the CUDA preflight fails, no graph execution is permitted.
 
 The worker uses an eight-worker campaign identity and worker index 0, solves EVA once at the prescribed G-Set rank, runs all six methods for seed 0, independently verifies the result, and publishes one complete graph bundle atomically to `main` under `results/gset/experiment001/graphs/G1/`. The workflow fetches the published bundle back and verifies its artifact checksums, then re-solves EVA and replays the six methods. The pilot is an infrastructure/reproducibility test, not the definitive 31-seed cohort.
 
