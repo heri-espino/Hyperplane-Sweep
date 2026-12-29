@@ -70,9 +70,9 @@ def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_
         storage="resident", local_root=tmp_path / "runs", remote="origin",
         branch="main", base_branch="main", fetch_missing=False, dry_run=False,
         eva_checkpoint_seconds=30.0, rounding_checkpoint_rounds=1,
-        rounding_checkpoint_seconds=1.0, rounding_max_seconds=1000.0,
-        patience_iterations=None, patience_seconds=None, biqmac_max_seconds=2.0,
-        monitor_interval_seconds=1.0, allow_non_github_remote=True,
+        rounding_checkpoint_seconds=0.01, rounding_max_seconds=0.1,
+        patience_iterations=1, patience_seconds=0.001, biqmac_max_seconds=2.0,
+        monitor_interval_seconds=0.01, allow_non_github_remote=True,
     )
     first = worker.run_worker(args)
     assert first["published_this_invocation"]
