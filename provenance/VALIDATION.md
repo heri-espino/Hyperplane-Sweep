@@ -50,3 +50,6 @@ No definitive G-Set, SNAP/DIMACS10 or native BiqMac campaign is claimed by this 
 ## Eight-VM G-Set/SNAP campaign preparation
 
 The eight-VM workflow is added on branch `feature/eight-vm-gset-snap-campaign`. It is intentionally gated: ordinary pushes do not start a runner job; `[preflight-gset-snap-8vm]` starts preflight only and `[run-gset-snap-8vm]` starts a bounded campaign batch only after the eight-host preflight passes. The workflow-dispatch default is also preflight. BiqMac is excluded from this campaign. Physical validation on all eight registered VMs has not yet been performed; do not treat the workflow definition or CPU CI as evidence that all eight hosts are ready.
+
+
+The preflight mapping is deterministic by case-insensitive hostname order rather than GitHub matrix scheduling order. This keeps each physical VM's worker index stable between bounded workflow invocations and preserves worker-local checkpoint paths when GitHub schedules jobs differently on a later run.

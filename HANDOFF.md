@@ -24,7 +24,7 @@
 
 The current campaign workflow is `.github/workflows/gset-snap-eight-vm.yml`. It schedules eight distinct self-hosted Windows X64 VMs, validates their Conda environments and physical CUDA devices, checks exact graph sharding, and then runs G-Set followed by SNAP/DIMACS10 on each VM. BiqMac is intentionally excluded from this campaign.
 
-All eight VMs check out the same clean, tagged source commit. Worker indices are exactly `0..7`; registry-order round robin assigns each graph to exactly one VM. The default campaign uses seed IDs `0..30`, master seed 2026, all six rounding methods, and 32 CPU workers for candidate batches.
+All eight VMs check out the same clean, tagged source commit. The preflight sorts their unique host names case-insensitively and freezes a stable host-to-worker-index mapping `0..7`; registry-order round robin then assigns each graph to exactly one VM. The host-to-index mapping remains the same across batch reruns, preserving each VM's local checkpoint identity. The default campaign uses seed IDs `0..30`, master seed 2026, all six rounding methods, and 32 CPU workers for candidate batches.
 
 The workflow defaults to **preflight only**. It can be started by pushing a commit containing `[preflight-gset-snap-8vm]` or `[run-gset-snap-8vm]` to the campaign branch. After the workflow is on the repository's default branch, `workflow_dispatch` offers `preflight` and `run` modes. A full run is gated on successful eight-host preflight and creates a source tag before any graph solve.
 
