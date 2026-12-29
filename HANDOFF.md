@@ -66,7 +66,7 @@ Do not use `actions/setup-python`, system Python, global pip, administrator priv
 
 ## PCAG103A-13 BiqMac pilot
 
-The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. It is triggered manually with `workflow_dispatch`; committing workflow changes must not start a scientific run. It first runs the CPU regression suite on GitHub-hosted Ubuntu, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
+The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. On this feature branch, a push starts the pilot only when the commit message explicitly contains `[run-biqmac-pilot]`; ordinary workflow edits skip both jobs. GitHub only exposes `workflow_dispatch` after the workflow exists on the repository's default branch (`main`), so that is not currently available from this feature branch. The pilot first runs the CPU regression suite on GitHub-hosted Ubuntu, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
 
 The pilot is intentionally restricted to `g05_60.0`, seed 0, and all six methods. It fetches/audits the BiqMac archive, checks the complete 178-row reference mapping, refreshes and commits `provenance/SHA256SUMS`, checks the worker dry-run, and then executes one graph-level worker shard. The worker publishes the independently verified bundle to this feature branch under `results/biqmac/experiment001/graphs/`. It uses the 300-second per-method/seed cap and published-optimum stopping; no full campaign is launched.
 

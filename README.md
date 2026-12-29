@@ -525,7 +525,7 @@ The stop reason is published_optimum_reached, not certified_optimum: a published
 
 ### PCAG103A-13 BiqMac pilot
 
-The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml` and is started manually with `workflow_dispatch`. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then targets the self-hosted Windows X64 runner and verifies the exact host name PCAG103A-13.
+The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml`. On this feature branch it starts only from a push whose commit message contains `[run-biqmac-pilot]`; ordinary workflow edits skip both jobs. GitHub's `workflow_dispatch` control becomes available once the workflow is present on the default branch. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then targets the self-hosted Windows X64 runner and verifies the exact host name PCAG103A-13.
 
 **Windows environment requirement:** PCAG103A-13 is not an administrator. The workflow uses the existing user-level Conda environment `hyperplane-sweep` defined by `environment.yml`, locates Conda through `scripts/find-conda.bat`, and runs every Python/project command through `conda run`. It does not use `actions/setup-python`, system Python or system-wide pip on the PCAG runner. If the existing environment is unavailable to the runner service account, the workflow stops without installing another Python distribution. It requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`.
 
