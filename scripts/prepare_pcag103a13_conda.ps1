@@ -15,6 +15,7 @@ if (-not (Test-Path -LiteralPath $EnvironmentPrefix)) {
 }
 
 $env:CONDA_DEFAULT_CHANNELS = "https://conda.anaconda.org/conda-forge"
+$env:CONDA_ALWAYS_YES = "true"
 
 # Remove only PyPI-managed CUDA packages left by the former [cuda] pip extra.
 # Conda-managed distributions are deliberately retained.
@@ -53,7 +54,7 @@ if ($pipCudaPackages) {
 $environmentFile = Join-Path $PSScriptRoot "..\environment.pcag103a13.yml"
 $environmentFile = (Resolve-Path -LiteralPath $environmentFile).Path
 Write-Host "Updating the existing Conda environment from $environmentFile"
-& $CondaBat env update --yes --prefix $EnvironmentPrefix --file $environmentFile
+& $CondaBat env update --prefix $EnvironmentPrefix --file $environmentFile
 if ($LASTEXITCODE -ne 0) {
     throw "PCAG103A-13 Conda environment update failed."
 }
