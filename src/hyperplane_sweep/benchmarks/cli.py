@@ -198,8 +198,10 @@ def main(argv=None):
                         "max_iterations": protocol["rounding"][args.benchmark]["max_iterations"],
                         "kmeans_nm": "stop_on_fixed_point",
                     } if args.benchmark != "biqmac" else {
-                        "regime": "time",
-                        "certified_optimum": "stop_immediately_if_audited_certificate_is_reached",
+                        "regime": "published_optimum_or_time_limit",
+                        "published_optimum_target": "stop_only_this_method_seed_immediately_when_reached",
+                        "published_reference_hit_is_not_certificate": True,
+                        "reference_target_tolerance": protocol["rounding"]["biqmac"]["reference_target_tolerance"],
                         "maximum_seconds": args.biqmac_max_seconds if args.biqmac_max_seconds is not None else protocol["rounding"]["biqmac"]["max_wall_seconds"],
                         "max_iterations": protocol["rounding"]["biqmac"]["max_iterations"],
                         "kmeans_nm": "stop_on_fixed_point",
