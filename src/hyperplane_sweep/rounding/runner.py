@@ -92,8 +92,9 @@ def _run_rounding_impl(
             raise ValueError("Reference-target stopping requires reference_status='published_optimum'")
         if not c.reference_target_source or not c.reference_target_source_url:
             raise ValueError("Reference-target stopping requires source and source URL provenance")
-        if not c.reference_target_registry_sha256 or len(c.reference_target_registry_sha256) != 64:
-            raise ValueError("Reference-target stopping requires a SHA-256-pinned reference registry")
+        digest = str(c.reference_target_registry_sha256 or "").lower()
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("Reference-target stopping requires a valid SHA-256-pinned reference registry")
     elif any(value is not None for value in (
         c.reference_target, c.reference_target_status, c.reference_target_source,
         c.reference_target_source_url, c.reference_target_registry_sha256,
