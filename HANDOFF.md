@@ -41,7 +41,11 @@ Each verified complete graph is one immutable atomic Git commit under `results/<
 
 ## Validation status and release gates
 
-This source package contains the v0.8.0 code and updated protocol. The new reference-target stopping changes and regression tests are in the development branch; tests and physical GPU workflows have not been executed during this turn. No previous-release validation claim is carried forward as v0.8.0 evidence. Before definitive campaigns, complete code/test validation, physical NVIDIA CUDA event/kernel validation, 32-worker CPU concurrency/timing validation, Windows clean installation, six-VM GitHub concurrency/authentication test, VM shutdown/reset test, full dataset/reference audit and independent end-to-end verification. See `docs/RELEASE_GATES.md`.
+The CPU regression suite passed on GitHub-hosted Ubuntu in Actions run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978): 62 tests passed and `python -m compileall -q src` passed. This is software/CPU validation only; it does not close any physical-GPU, Windows-runner, or scientific release gate.
+
+The first PCAG103A-13 pilot attempt, Actions run [52430543746](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543746), failed in `actions/setup-python@v5` while trying to download Python 3.12 into the runner's temporary directory. No Conda environment was activated, no dependencies were installed, no CUDA preflight or benchmark-data fetch was reached, and no scientific experiment started. This attempt is invalid as hardware or experimental evidence.
+
+The PCAG103A-13 workflow is being corrected to use the existing non-administrator Conda environment `hyperplane-sweep` from `environment.yml`, discovered through `scripts/find-conda.bat`. Every Python and CLI invocation on that self-hosted Windows runner must use `conda run`; the workflow must not invoke `actions/setup-python` or system-level pip there. The pilot is manual-dispatch only so a workflow-file commit cannot launch it unexpectedly.
 
 No definitive full benchmark campaign or journal result is claimed by this source package.
 
@@ -54,9 +58,15 @@ No definitive full benchmark campaign or journal result is claimed by this sourc
 - Each campaign snapshots its selected reference CSV and records SHA-256. The verifier checks the snapshot, row mapping, stop reason and target hit.
 
 
+## PCAG103A-13 Conda environment
+
+The Windows self-hosted runner is not an administrator. Use the existing user-level Conda environment `hyperplane-sweep`, defined by `environment.yml`. The workflow locates Conda through `scripts/find-conda.bat`, verifies that the environment already exists for the runner service account, aligns it with `conda env update --prefix <existing-prefix> --file environment.yml`, and invokes every Python/project command through `conda run --no-capture-output --prefix <existing-prefix>`.
+
+Do not use `actions/setup-python`, system Python, global pip, administrator privileges, or install a second Python distribution on PCAG103A-13. The workflow fails closed if the Conda installation or environment is not visible to the runner account. It also requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1` before Python starts.
+
 ## PCAG103A-13 BiqMac pilot
 
-The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. It runs the CPU test suite first, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
+The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. It is triggered manually with `workflow_dispatch`; committing workflow changes must not start a scientific run. It first runs the CPU regression suite on GitHub-hosted Ubuntu, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
 
 The pilot is intentionally restricted to `g05_60.0`, seed 0, and all six methods. It fetches/audits the BiqMac archive, checks the complete 178-row reference mapping, refreshes and commits `provenance/SHA256SUMS`, checks the worker dry-run, and then executes one graph-level worker shard. The worker publishes the independently verified bundle to this feature branch under `results/biqmac/experiment001/graphs/`. It uses the 300-second per-method/seed cap and published-optimum stopping; no full campaign is launched.
 

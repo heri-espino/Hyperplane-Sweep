@@ -1,11 +1,6 @@
 name: BiqMac PCAG103A-13 pilot
 
 on:
-  push:
-    branches:
-      - feature/biqmac-published-optimum-stopping
-    paths:
-      - .github/workflows/biqmac-pcag103a13-pilot.yml
   workflow_dispatch:
 
 permissions:
@@ -40,18 +35,49 @@ jobs:
     needs: cpu-validation
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 60
+    env:
+      NUMBA_NUM_THREADS: '32'
+      OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: \${{ github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install CUDA and test extras
-        run: python -m pip install -e ".[cuda,test]"
-      - name: Confirm exact PCAG103A-13 host and available CPU workers
-        id: machine
+
+      - name: Locate existing user Conda installation and environment
+        id: conda
+        shell: pwsh
+        run: |
+          $condaBat = (& cmd.exe /d /v:on /c 'call scripts\find-conda.bat && echo !HYPERPLANE_SWEEP_CONDA_BAT!') | Select-Object -Last 1
+          $condaBat = "$condaBat".Trim()
+          if (-not $condaBat -or -not (Test-Path $condaBat)) {
+            throw "Conda was not found for the Actions runner account. No administrator or system installation will be attempted."
+          }
+          $envListOutput = & $condaBat env list --json
+          if ($LASTEXITCODE -ne 0) { throw "Unable to query the runner account's Conda environments." }
+          $envList = ($envListOutput -join "\`n") | ConvertFrom-Json
+          $envPrefix = $envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" } | Select-Object -First 1
+          if (-not $envPrefix) {
+            throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it with install.bat under this account, then retry."
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "HYPERPLANE_SWEEP_CONDA_BAT=$condaBat" -Encoding utf8
+          Add-Content -Path $env:GITHUB_ENV -Value "HYPERPLANE_SWEEP_CONDA_PREFIX=$envPrefix" -Encoding utf8
+          Write-Host "Using existing Conda environment: $envPrefix"
+
+      - name: Update only the existing Conda environment from environment.yml
+        shell: pwsh
+        run: |
+          $env:CONDA_DEFAULT_CHANNELS = "https://conda.anaconda.org/conda-forge"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT env update --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX --file environment.yml
+          if ($LASTEXITCODE -ne 0) { throw "Conda environment update failed. No system-level installation was attempted." }
+
+      - name: Verify Conda interpreter and project dependencies
+        shell: pwsh
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import sys, numpy, scipy, numba, pytest, matplotlib; print('executable=' + sys.executable); print('prefix=' + sys.prefix); print('numpy=' + numpy.__version__); print('scipy=' + scipy.__version__); print('numba=' + numba.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "The existing Conda environment failed its dependency check." }
+
+      - name: Confirm exact PCAG103A-13 host and 32 CPU workers
         shell: pwsh
         run: |
           $machine = $env:COMPUTERNAME
@@ -59,23 +85,33 @@ jobs:
           if ($machine -notmatch '(?i)^PCAG103A-13$') {
             throw "Refusing to run: expected PCAG103A-13, got $machine"
           }
-          $threads = python -c "import psutil; print(min(32, len(psutil.Process().cpu_affinity())))"
-          if ([int]$threads -lt 1) { throw "No CPU workers are available to this runner process" }
-          Write-Host "Configured CPU workers: $threads"
-          "threads=$threads" >> $env:GITHUB_OUTPUT
-      - name: Require physical NVIDIA CUDA
+          $affinity = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import psutil; print(len(psutil.Process().cpu_affinity()))"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect CPU affinity from the Conda environment." }
+          if ([int]$affinity -lt 32) {
+            throw "The protocol requires 32 logical CPUs; this runner process has access to only $affinity. Refusing to silently reduce --threads."
+          }
+          Write-Host "Verified logical CPU affinity: $affinity"
+
+      - name: Require physical NVIDIA CUDA from the Conda environment
         shell: pwsh
         run: |
-          python -c "from hyperplane_sweep.eva.backend_selection import require_physical_cuda; print(require_physical_cuda())"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "from hyperplane_sweep.eva.backend_selection import require_physical_cuda; print(require_physical_cuda())"
+          if ($LASTEXITCODE -ne 0) { throw "Physical NVIDIA CUDA preflight failed; no graph execution is permitted." }
+
       - name: Capture runner hardware
         shell: pwsh
         run: |
-          hyperplane-sweep hardware --output "$env:RUNNER_TEMP\pcag-hardware.json"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep hardware --output "$env:RUNNER_TEMP\pcag-hardware.json"
+          if ($LASTEXITCODE -ne 0) { throw "Hardware inventory failed." }
+
       - name: Fetch and audit the official BiqMac archive
         shell: pwsh
         run: |
-          hyperplane-sweep fetch --benchmark biqmac
-          hyperplane-sweep list --benchmark biqmac
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep fetch --benchmark biqmac
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac archive fetch failed." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep list --benchmark biqmac
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac archive/reference registry audit failed." }
+
       - name: Refresh and commit source provenance
         shell: pwsh
         run: |
@@ -86,7 +122,8 @@ jobs:
           if ($remoteHead -ne $env:GITHUB_SHA) {
             throw "The feature branch advanced during preflight. Refusing to publish from a stale source commit."
           }
-          python scripts/update_sha256_manifest.py
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/update_sha256_manifest.py
+          if ($LASTEXITCODE -ne 0) { throw "Could not refresh the SHA-256 manifest in the Conda environment." }
           git add provenance/SHA256SUMS
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
@@ -94,12 +131,15 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Refresh provenance checksums for PCAG BiqMac pilot"
             git push origin "HEAD:refs/heads/$branch"
+            if ($LASTEXITCODE -ne 0) { throw "Could not publish the refreshed provenance manifest." }
           }
+
       - name: Inspect the exact one-graph, one-seed worker plan
         shell: pwsh
         run: |
-          $planText = hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads "${{ steps.machine.outputs.threads }}" --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --dry-run
-          $plan = $planText | ConvertFrom-Json
+          $planText = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads 32 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --dry-run
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac worker dry-run failed." }
+          $plan = ($planText -join "\`n") | ConvertFrom-Json
           if ($plan.assigned_graphs.Count -ne 1 -or $plan.assigned_graphs[0] -ne "g05_60.0") {
             throw "Unexpected graph assignment in worker dry-run"
           }
@@ -109,15 +149,21 @@ jobs:
           if ($plan.methods.Count -ne 6) {
             throw "Expected exactly six rounding methods"
           }
+
       - name: Execute and publish the BiqMac pilot
         shell: pwsh
         run: |
-          hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads "${{ steps.machine.outputs.threads }}" --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --local-root runs
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads 32 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --local-root runs
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac worker execution/publication failed." }
+
       - name: Verify the graph bundle from GitHub
         shell: pwsh
         run: |
-          hyperplane-sweep remote-status --benchmark biqmac --campaign-id experiment001 --graphs g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping
-          hyperplane-sweep verify-published --benchmark biqmac --campaign-id experiment001 --graph g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --local-root verification-runs/biqmac-experiment001
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep remote-status --benchmark biqmac --campaign-id experiment001 --graphs g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping
+          if ($LASTEXITCODE -ne 0) { throw "Remote campaign status check failed." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep verify-published --benchmark biqmac --campaign-id experiment001 --graph g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --local-root verification-runs/biqmac-experiment001
+          if ($LASTEXITCODE -ne 0) { throw "Independent verification of the published graph bundle failed." }
+
       - name: Upload local runner evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -125,5 +171,5 @@ jobs:
           name: pcag103a-13-biqmac-experiment001
           path: |
             runs/biqmac/experiment001/pcag103a-13/**
-            ${{ runner.temp }}\pcag-hardware.json
+            \${{ runner.temp }}\\pcag-hardware.json
           if-no-files-found: warn

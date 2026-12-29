@@ -58,3 +58,12 @@ Implementation added but not executed in this source branch:
 - G-Set and SNAP references remain descriptive and are not stopping targets.
 
 Required before campaign launch: run the new regression tests, run the BiqMac registry audit against the downloaded archive, manually verify a representative graph's cut convention and reference value, and complete one graph/one seed/one method smoke validation.
+
+
+## PCAG103A-13 self-hosted Actions runner environment
+
+The initial PCAG103A-13 pilot attempt (GitHub Actions run [52430543746](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543746)) failed in `actions/setup-python@v5`: Python 3.12 was absent from the runner tool cache and the action's temporary-directory installation failed. The job stopped before dependency installation, host/CUDA checks, benchmark fetch, or any scientific execution. No benchmark result or hardware validation is claimed from this attempt.
+
+The correct Windows environment already exists in the repository configuration: `environment.yml` defines the Conda environment `hyperplane-sweep`; `scripts/find-conda.bat` locates the user-level Conda installation; and `install.bat` updates the environment. All self-hosted Windows Python and CLI invocations must run through that existing environment using `conda run`. The corrected pilot workflow is manual-dispatch only and fails closed if the environment is unavailable to the runner account.
+
+CPU validation remains separate: GitHub-hosted Ubuntu run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978) passed all 62 tests and source compilation. This does not establish physical CUDA or Windows-runner validation.

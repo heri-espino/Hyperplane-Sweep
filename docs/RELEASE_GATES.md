@@ -52,6 +52,7 @@ An implemented feature or passing software test does not by itself close a scien
 
 ## Windows and six-VM operational validation
 
+- [ ] Confirm each self-hosted Windows Actions runner uses the existing user-owned `hyperplane-sweep` Conda environment from `environment.yml`; verify its Python executable/prefix, 32-CPU affinity and non-administrator operation. Do not use system Python, `actions/setup-python` or global pip on these runners.
 - [ ] Clean Windows 11 installation using `install.bat` on a physical NVIDIA VM.
 - [ ] Run six simultaneous physical VMs against a dedicated GitHub test branch with the same campaign identity and distinct worker indices.
 - [ ] Force overlapping pushes and verify fetch/rebase/retry, completion markers and immutable graph identities.

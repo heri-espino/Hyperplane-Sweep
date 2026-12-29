@@ -525,7 +525,9 @@ The stop reason is published_optimum_reached, not certified_optimum: a published
 
 ### PCAG103A-13 BiqMac pilot
 
-The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml`. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then requires the self-hosted Windows X64 runner to report the exact host PCAG103A-13 and pass the project's physical-NVIDIA-CUDA preflight.
+The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml` and is started manually with `workflow_dispatch`. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then targets the self-hosted Windows X64 runner and verifies the exact host name PCAG103A-13.
+
+**Windows environment requirement:** PCAG103A-13 is not an administrator. The workflow uses the existing user-level Conda environment `hyperplane-sweep` defined by `environment.yml`, locates Conda through `scripts/find-conda.bat`, and runs every Python/project command through `conda run`. It does not use `actions/setup-python`, system Python or system-wide pip on the PCAG runner. If the existing environment is unavailable to the runner service account, the workflow stops without installing another Python distribution. It requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`.
 
 The pilot fetches and audits the official archive, checks all 178 archive names/families/vertex counts against the pinned reference registry, and runs exactly one graph (`g05_60.0`), one seed (0), and all six rounding methods. EVA is solved once. Each method/seed stops independently on its published optimum or after 300 active seconds; KMeansNM may also stop at a fixed point.
 
