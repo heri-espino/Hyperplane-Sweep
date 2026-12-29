@@ -1,4 +1,5 @@
 name: BiqMac PCAG103A-13 pilot
+# Explicit retry: verify Conda DLL loading and physical CUDA initialization before any benchmark work.
 # Gated launch: only a commit containing [run-biqmac-pilot] starts the jobs.
 
 # On this feature branch, a push launches the pilot only when the commit
