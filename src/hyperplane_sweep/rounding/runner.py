@@ -465,9 +465,10 @@ def _run_rounding_impl(
     )
 
     best_found_cpu_ns = int(result_trace["cpu_ns"][best_found_round])
+    # Keep the receipt policy byte-for-byte identical to the graph identity.
+    # Verification can read max_rounds directly; duplicate alias keys would make
+    # an otherwise identical policy compare unequal.
     stopping_policy_receipt = asdict(c)
-    stopping_policy_receipt["max_iterations"] = int(c.max_rounds)
-    stopping_policy_receipt["checkpoint_every_iterations"] = int(c.checkpoint_every_rounds)
     summary = {
         "method": method,
         "configured_cpu_workers": int(c.workers),
