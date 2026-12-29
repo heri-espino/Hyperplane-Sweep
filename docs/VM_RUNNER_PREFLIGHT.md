@@ -38,20 +38,20 @@ Each graph has 31 seeds and six methods, hence 186 rounding trajectories after i
 
 Every VM must have a unique custom GitHub Actions runner label. The workflow uses that label in the runner selection, rather than allowing an arbitrary Windows runner to receive the job.
 
-Supply the mapping as a JSON array containing exactly eight objects:
+The owner-provided labels are stored in [runner-targets.json](../configs/hardware/runner-targets.json). The current mapping is:
 
-    [
-      {"worker_index": 0, "runner_label": "LABEL_FOR_PCAG103A_13", "expected_machine_id": "PCAG103A-13"},
-      {"worker_index": 1, "runner_label": "LABEL_FOR_VM_02", "expected_machine_id": "VM-HOST-02"},
-      {"worker_index": 2, "runner_label": "LABEL_FOR_VM_03", "expected_machine_id": "VM-HOST-03"},
-      {"worker_index": 3, "runner_label": "LABEL_FOR_VM_04", "expected_machine_id": "VM-HOST-04"},
-      {"worker_index": 4, "runner_label": "LABEL_FOR_VM_05", "expected_machine_id": "VM-HOST-05"},
-      {"worker_index": 5, "runner_label": "LABEL_FOR_VM_06", "expected_machine_id": "VM-HOST-06"},
-      {"worker_index": 6, "runner_label": "LABEL_FOR_PCAG103A_15", "expected_machine_id": "PCAG103A-15"},
-      {"worker_index": 7, "runner_label": "LABEL_FOR_VM_08", "expected_machine_id": "VM-HOST-08"}
-    ]
+| Worker index | Expected machine | Custom label |
+|---:|---|---|
+| 0 | PCAG103A-13 | 13 |
+| 1 | PCAG103A-02 | 02 |
+| 2 | PCAG103A-08 | 08 |
+| 3 | PCAG103A-21 | 21 |
+| 4 | PCAG103A-22 | 22 |
+| 5 | PCAG103A-23 | 23 |
+| 6 | PCAG103A-15 | 15 |
+| 7 | Unassigned | — |
 
-The machine names above are illustrative except for the two known examples. Replace every placeholder with the actual label and hostname. Worker index 0 is the PCAG103A-13 G1 shard; worker index 6 is the shard containing G31 under the current G-Set registry order. The remaining six mappings must be explicitly assigned before dispatch.
+The workflow `.github/workflows/gset-snap-vm-preflight.yml` schedules only the registered targets on the exact custom labels. It validates the hostname and runner name before checkout, uses a separate checkout directory, invokes the existing Conda environment without installing or updating anything, and uploads one receipt per host. The aggregate gate still requires eight valid receipts and intentionally fails with only seven. Add the missing runner to the JSON map and rerun the complete preflight on the new source SHA. G1 belongs to worker 0; G31 belongs to worker 6. No graph is solved by this workflow.
 
 Do not reuse a custom label. A label attached to more than one runner is not a unique machine selector. The aggregate validator independently checks that all eight jobs returned eight distinct machine names and eight distinct runner names.
 

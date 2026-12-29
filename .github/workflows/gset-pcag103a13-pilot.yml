@@ -47,9 +47,8 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
     name: One-graph GSet pilot on PCAG103A-13
     needs: cpu-validation
-    # Temporary generic selector; the first step verifies PCAG103A-13 before touching Conda.
-    # Replace with the unique PCAG103A-13 custom runner label once its exact value is recorded.
-    runs-on: [self-hosted, Windows, X64]
+    # Dedicated PCAG103A-13 label; the hostname guard remains mandatory.
+    runs-on: [self-hosted, Windows, X64, '13']
     timeout-minutes: 360
     env:
       NUMBA_NUM_THREADS: '32'
@@ -62,6 +61,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          clean: false
 
       - name: Confirm exact PCAG103A-13 host before touching Conda
         shell: powershell
