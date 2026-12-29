@@ -179,9 +179,9 @@ def run_worker(args):
     """
     if not re.fullmatch(r"experiment\d{3,}", args.campaign_id):
         raise ValueError("campaign_id must be experiment001, experiment002, ...")
-    _validate_cpu_workers(args.threads)
     if not args.dry_run:
         require_physical_cuda()
+    _validate_cpu_workers(args.threads)
     worker_id = args.worker_id or platform.node()
     if worker_id in {".", ".."} or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", worker_id):
         raise ValueError("worker_id must be a safe path segment containing only letters, numbers, dot, underscore and hyphen")
