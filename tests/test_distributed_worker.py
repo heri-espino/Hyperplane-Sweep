@@ -61,7 +61,7 @@ def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_
 
     args = SimpleNamespace(
         benchmark="gset", graphs="all", campaign_id="experiment001", worker_id="vm01",
-        worker_index=0, worker_count=6, max_graphs=1, seeds=31, seed_ids="0",
+        worker_index=0, worker_count=8, max_graphs=1, seeds=31, seed_ids="0",
         master_seed=2026, threads=1,
         storage="resident", local_root=tmp_path / "runs", remote="origin",
         branch="main", base_branch="main", fetch_missing=False, dry_run=False,

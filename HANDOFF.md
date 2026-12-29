@@ -1,6 +1,6 @@
 # Handoff — Hyperplane-Sweep 0.8.0
 
-**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v5`)
+**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v6`)
 
 ## Canonical scientific design
 
@@ -20,20 +20,28 @@
 - PHS32 uses a persistent 32-worker `ThreadPoolExecutor` for 32 independent candidate arcs. PHS96 uses the same 32 workers in three waves of 32 candidates. The Numba arc kernel releases the GIL.
 - CPU-seconds use process-wide `time.process_time_ns()` and include threads in this process. Wall seconds use `time.perf_counter_ns()`. Direct per-iteration timings are recorded separately from cumulative active totals, which include inter-iteration orchestration.
 
-## Six-VM execution
+## Eight-VM execution: G-Set and SNAP only
 
-All six VMs check out the same clean, tagged source commit. Only worker ID and worker index differ. Every worker must use the same `--threads 32`, campaign identity, benchmark, graph selection, seeds, master seed, stopping policy and source commit.
+The current campaign workflow is `.github/workflows/gset-snap-eight-vm.yml`. It schedules eight distinct self-hosted Windows X64 VMs, validates their Conda environments and physical CUDA devices, checks exact graph sharding, and then runs G-Set followed by SNAP/DIMACS10 on each VM. BiqMac is intentionally excluded from this campaign.
 
-Example VM 01:
+All eight VMs check out the same clean, tagged source commit. Worker indices are exactly `0..7`; registry-order round robin assigns each graph to exactly one VM. The default campaign uses seed IDs `0..30`, master seed 2026, all six rounding methods, and 32 CPU workers for candidate batches.
+
+The workflow defaults to **preflight only**. It can be started by pushing a commit containing `[preflight-gset-snap-8vm]` or `[run-gset-snap-8vm]` to the campaign branch. After the workflow is on the repository's default branch, `workflow_dispatch` offers `preflight` and `run` modes. A full run is gated on successful eight-host preflight and creates a source tag before any graph solve.
+
+Example VM 01 manual command (repeat on each VM with a unique worker ID and index):
 
 ```powershell
 $env:NUMBA_NUM_THREADS = "32"
-hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
-  --graphs all --worker-id PCAG103A-13 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:CONDA_DLL_SEARCH_MODIFICATION_ENABLE = "1"
+conda run --no-capture-output --name hyperplane-sweep hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
+  --graphs all --worker-id VM01 --worker-index 0 `
+  --worker-count 8 --threads 32 --fetch-missing
 ```
 
-Repeat the same command after an ordinary shutdown. Local checkpoints resume the active graph. After complete local-storage loss, the worker skips graph bundles already committed to GitHub and recomputes unfinished graphs from EVA.
+Use the same command for `snap_dimacs10`, changing only the benchmark. The workflow processes a bounded batch per VM and can be rerun with the same campaign ID to continue. It uses `%LOCALAPPDATA%\Hyperplane-Sweep\runs` for persistent worker-local checkpoints, outside the checkout so later Actions checkouts cannot delete them.
+
+The two benchmarks use separate campaign directories (`results/gset/experiment001` and `results/snap_dimacs10/experiment001`) and share one results branch, `results/experiment001-gset-snap`, based on the exact source branch. Re-running the same source/campaign skips remotely completed graph bundles and resumes local checkpoints. A changed source or protocol requires a new sequential campaign ID.
 
 ## Publication contract
 

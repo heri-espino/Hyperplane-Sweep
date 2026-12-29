@@ -45,3 +45,8 @@ Not performed for v0.8.0. Validate clean Windows 11 installation, 32-worker CPU 
 ## Scientific campaigns
 
 No definitive G-Set, SNAP/DIMACS10 or native BiqMac campaign is claimed by this source package. Dataset/reference audits, representative resource preflights, physical-GPU validation and owner approval of the frozen campaign remain required.
+
+
+## Eight-VM G-Set/SNAP campaign preparation
+
+The eight-VM workflow is added on branch `feature/eight-vm-gset-snap-campaign`. It is intentionally gated: ordinary pushes do not start a runner job; `[preflight-gset-snap-8vm]` starts preflight only and `[run-gset-snap-8vm]` starts a bounded campaign batch only after the eight-host preflight passes. The workflow-dispatch default is also preflight. BiqMac is excluded from this campaign. Physical validation on all eight registered VMs has not yet been performed; do not treat the workflow definition or CPU CI as evidence that all eight hosts are ready.

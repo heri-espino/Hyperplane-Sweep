@@ -104,7 +104,7 @@ A graph bundle is complete only when all required seed/method trajectories are p
 
 ## Identity layers
 
-- **Campaign identity:** frozen protocol SHA-256, exact clean source Git commit SHA and source fingerprint, benchmark/graph selection and registry checksum, exact seed ID list, master seed, six methods, EVA/rounding parameters, requested backend policy, storage, thread settings and worker count. It is common across the six VMs; host-specific hardware is not part of this shared identity.
+- **Campaign identity:** frozen protocol SHA-256, exact clean source Git commit SHA and source fingerprint, benchmark/graph selection and registry checksum, exact seed ID list, master seed, six methods, EVA/rounding parameters, requested backend policy, storage, thread settings and worker count. It is common across the eight VMs; host-specific hardware is not part of this shared identity.
 - **Graph identity:** original file SHA-256, parser/format metadata, canonical weighted CSR graph SHA-256, stable graph ID/name, vertex/edge counts and reference provenance.
 - **Factor identity:** EVA factor SHA-256, shape, dtype, rank, selected backend/configuration, convergence receipt and independent objective/feasibility audit. The factor array remains worker-local; the published `factor_reference.json` records its identity and dimensions without a local path.
 - **Seed identity:** visible seed ID `0..30`, master seed, stable dataset/graph IDs, RNG stream IDs, PCG64 algorithm and exact `SeedSequence` entropy tuple. The verifier regenerates the initial normal.

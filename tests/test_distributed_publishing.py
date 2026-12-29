@@ -51,12 +51,21 @@ def make_bundle(root: Path, identity: str, payload: str):
     return root
 
 
-def test_round_robin_worker_assignment_is_deterministic():
-    records = list(range(17))
-    shards = [assign_static_shard(records, i, 6) for i in range(6)]
-    assert shards == [records[i::6] for i in range(6)]
-    assert sorted(x for shard in shards for x in shard) == records
-    assert len(set(x for shard in shards for x in shard)) == len(records)
+def test_eight_worker_assignment_covers_gset_and_snap_without_overlap():
+    gset_records = list(range(71))
+    gset_shards = [assign_static_shard(gset_records, i, 8) for i in range(8)]
+    assert gset_shards == [gset_records[i::8] for i in range(8)]
+    assert [len(shard) for shard in gset_shards] == [9, 9, 9, 9, 9, 9, 9, 8]
+
+    snap_records = list(range(15))
+    snap_shards = [assign_static_shard(snap_records, i, 8) for i in range(8)]
+    assert snap_shards == [snap_records[i::8] for i in range(8)]
+    assert [len(shard) for shard in snap_shards] == [2, 2, 2, 2, 2, 2, 2, 1]
+
+    for records, shards in ((gset_records, gset_shards), (snap_records, snap_shards)):
+        flattened = [item for shard in shards for item in shard]
+        assert sorted(flattened) == records
+        assert len(flattened) == len(set(flattened))
 
 
 def test_graph_publication_is_immutable_and_idempotent(tmp_path):

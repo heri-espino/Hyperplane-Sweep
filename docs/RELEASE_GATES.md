@@ -17,7 +17,7 @@ An implemented feature or passing software test does not by itself close a scien
 - [x] BiqMac stopping policy: 300-second cap or audited certified optimum; KMeansNM fixed-point stopping.
 - [x] Direct per-iteration CPU/wall timers are distinct from cumulative active process/wall totals.
 - [x] EVA CUDA-event time is recorded separately per sweep; campaign resource monitoring samples system-wide GPU utilization and VRAM.
-- [x] Deterministic six-worker registry-order graph assignment and graph-atomic ordinary-Git publication.
+- [x] Deterministic registry-order worker assignment for configurable worker counts and graph-atomic ordinary-Git publication; the current campaign default is eight workers.
 - [x] Local checkpoint resume, remote completed-graph detection and recovery after local storage reset.
 - [x] Per-sweep/per-iteration traces, timing semantics, hardware/software provenance, checksums and independent verification.
 - [x] Local bare-Git tests for concurrent publication, immutable graph paths and remote artifact verification.
@@ -31,7 +31,7 @@ An implemented feature or passing software test does not by itself close a scien
 - [ ] Verify graph-specific insufficient-VRAM preflight fails without rank, precision, storage or backend changes.
 - [ ] Verify low-level CPU tests remain isolated from the production CLI.
 - [ ] Verify PHS32/PHS96 persistent worker-pool concurrency and deterministic result parity at 1 and 32 workers.
-- [ ] Verify all six VMs use the same frozen `--threads 32` setting and sufficient CPU affinity.
+- [ ] Verify all eight VMs use the same frozen `--threads 32` setting, identical software-stack fingerprints, synchronized clocks and sufficient CPU affinity.
 - [ ] Verify per-iteration CPU/wall timings, cumulative timing bounds and CPU-seconds semantics.
 - [ ] Verify combined patience requires both 10 non-improving iterations and 60 seconds without improvement.
 - [ ] Verify BiqMac stops only at a certified optimum, KMeansNM fixed point or 300-second cap.
@@ -46,10 +46,11 @@ An implemented feature or passing software test does not by itself close a scien
 - [ ] Validate CUDA-event per-sweep timing against an independent profiler on the target physical NVIDIA GPU; document what device operations are inside/outside the event interval.
 - [ ] Confirm CUDA failure never falls back to CPU and no partial graph is marked complete.
 
-## Windows and six-VM operational validation
+## Windows and eight-VM operational validation
 
 - [ ] Clean Windows 11 installation using `install.bat` on a physical NVIDIA VM.
-- [ ] Run six simultaneous physical VMs against a dedicated GitHub test branch with the same campaign identity and distinct worker indices.
+- [ ] Pass the eight-VM preflight: eight distinct self-hosted Windows X64 machines, physical CUDA, 32 CPU workers, synchronized clocks, identical software-stack fingerprints and exact G-Set/SNAP shard coverage.
+- [ ] Run eight simultaneous physical VMs against a dedicated GitHub results branch with the same campaign identity and distinct worker indices; each VM runs G-Set and SNAP/DIMACS10 shards sequentially.
 - [ ] Force overlapping pushes and verify fetch/rebase/retry, completion markers and immutable graph identities.
 - [ ] Test real GitHub authentication, Contents write permissions, branch protection and credential renewal without exposing tokens.
 - [ ] Shut down/restart a VM during EVA and during rounding; verify local checkpoint resume.
@@ -71,4 +72,4 @@ An implemented feature or passing software test does not by itself close a scien
 
 ## Operational rule
 
-Do not start definitive campaigns until the owner approves the frozen publication configuration and all applicable CUDA, dataset, Windows and six-VM GitHub release gates are closed. Do not claim publication readiness, physical-GPU equivalence or global optimality solely from this source package.
+Do not start definitive campaigns until the owner approves the frozen publication configuration and all applicable CUDA, dataset, Windows and eight-VM GitHub release gates are closed. Do not claim publication readiness, physical-GPU equivalence or global optimality solely from this source package.

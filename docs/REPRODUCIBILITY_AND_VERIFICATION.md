@@ -90,9 +90,9 @@ hyperplane-sweep verify --run-dir results/gset/experiment001 --replay-seeds 0,15
 
 Full replay can cost as much as the original rounding campaign. It is an optional strong trajectory audit; ordinary verification remains required for every completed campaign.
 
-## 7. Six-VM storage, durability and recovery
+## 7. Eight-VM storage, durability and recovery
 
-The six-VM execution model treats worker-local storage as temporary and GitHub as the durable source of truth. Each worker receives a deterministic round-robin shard of the same frozen graph selection. All six workers share one campaign ID, protocol identity, seed list, master seed, method set, worker count, thread/backend policy and publication branch. Only worker ID and worker index differ.
+The eight-VM execution model treats worker-local storage as temporary and GitHub as the durable source of truth. Each worker receives a deterministic round-robin shard of the same frozen graph selection. All eight workers share one campaign ID, protocol identity, seed list, master seed, method set, worker count, thread/backend policy and publication branch. Only worker ID and worker index differ.
 
 A worker runs one graph through EVA and all 31 paired seeds × six methods (186 trajectories by default). It does not publish partial graph output. After local independent verification passes, it creates a self-contained graph bundle and commits the entire directory atomically under `results/<benchmark>/<campaign-id>/graphs/<graph>/`. `COMPLETED.json` is the final marker in that commit. The publisher fetches the branch, checks for an existing immutable graph identity, commits only that graph path, pushes without force, retries non-fast-forward races by fetch/rebase, then fetches the published graph and verifies every SHA-256 entry. A failed push leaves the locally completed graph available for publication retry; it is not remotely complete until the commit and remote checksum verification succeed.
 

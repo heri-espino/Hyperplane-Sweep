@@ -21,14 +21,24 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - CPU is used for parallel rounding, graph loading, objective/score auditing, statistics and independent verification. Do not claim concurrent CPU/GPU EVA updates.
 - The experimental hybrid EVA implementation is not part of this repository's production architecture and must not be reintroduced without explicit review and physical validation.
 
-## Six-VM execution and durable results
+## Windows self-hosted runner environment
 
+- All Windows self-hosted runner jobs must use the existing user-owned Conda environment named `hyperplane-sweep`, defined by `environment.yml`.
+- Locate Conda with `scripts/find-conda.bat` and verify that the named environment exists for the same Windows account under which the Actions runner service is running. Use Windows PowerShell 5.1 (`shell: powershell`), not PowerShell Core, on the current PCAG103A-13 runner.
+- Invoke every Python and project CLI command through `conda run --no-capture-output --prefix <existing-environment-prefix>`. Do not use `actions/setup-python`, system Python, system-wide pip, global package installs, `winget`, or administrative changes on a self-hosted Windows runner. GitHub-hosted Linux validation jobs may use `actions/setup-python`.
+- If the existing environment needs alignment, use `conda env update --prefix <existing-environment-prefix> --file environment.yml`; set `CONDA_ALWAYS_YES=true` rather than relying on Conda CLI versions that may not accept `--yes` for `env update`. This updates only the user-owned environment. If Conda or the environment is unavailable, fail closed and ask the owner to provision it with `install.bat` under the runner account.
+- Set `NUMBA_NUM_THREADS=32`, `OPENBLAS_NUM_THREADS=1`, and `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1` before Python starts. Verify at least 32 logical CPUs are available to the runner process; otherwise abort rather than silently changing the protocol thread count.
+
+## Eight-VM execution and durable results
+
+- The current distributed campaign scope is G-Set and SNAP/DIMACS10 only. BiqMac remains outside this campaign; do not schedule it unless the owner explicitly reopens that scope.
 - Use `hyperplane-sweep worker` for distributed campaigns. Commit and tag the exact source/protocol first; workers require a clean Git working tree and bind the exact source commit into campaign identity.
-- All six VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository and branch. Only worker ID and worker index differ.
-- Default assignment is deterministic registry-order round robin over six workers. A graph is completed on one worker from EVA through all six methods.
+- All eight VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository and branch. Only worker ID and worker index differ.
+- Default assignment is deterministic registry-order round robin over eight workers. A graph is completed on one worker from EVA through all six methods. The G-Set and SNAP shards are run sequentially by the same VM job so each benchmark uses the same eight-worker pool.
+- The eight-VM preflight must confirm eight distinct runner names and host names, physical CUDA, at least 32 available logical CPUs, 32 Numba threads, synchronized Windows time, identical Python dependency fingerprints, and exact non-overlapping coverage of both graph registries before any scientific execution.
 - GitHub is the durable source of truth for completed graphs. Each complete, independently verified graph is published in one atomic ordinary-Git commit under `results/<benchmark>/<campaign-id>/graphs/<graph>/`.
 - A graph is durable only after `COMPLETED.json` and the artifact SHA-256 manifest have been fetched back and verified. Never mark a local-only result as durable.
-- Ordinary shutdown resumes from worker-local checkpoints. A full local-storage reset skips graphs already committed to GitHub and recomputes only unfinished graphs from EVA. Do not claim recovery of unpublished partial work after its only local checkpoint has been erased.
+- Put worker-local checkpoints under the user's persistent `%LOCALAPPDATA%\Hyperplane-Sweep\runs` directory, outside the GitHub Actions checkout. Ordinary shutdown resumes from those checkpoints. A full local-storage reset skips graphs already committed to GitHub and recomputes only unfinished graphs from EVA.
 - Reassign unfinished graphs only after the original worker is confirmed stopped. Completed graph paths are immutable; never overwrite them.
 - Git LFS is forbidden for results. Use ordinary Git blobs and the publisher's chunking policy. Never force-push. Keep credentials outside the repository.
 - EVA factor arrays and active checkpoints remain worker-local. Publish factor hashes/diagnostics, initial/final packed partitions, full iteration histories, receipts, hardware/software metadata, verification and artifact checksums.

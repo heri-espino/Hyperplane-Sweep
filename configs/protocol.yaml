@@ -1,6 +1,6 @@
-# Sole active benchmark protocol. This version defines the v0.8.0 execution policy.
-protocol_id: hyperplane-sweep-protocol-v5
-status: release_candidate_physical_gpu_and_six_vm_validation_pending
+# Sole active benchmark protocol. This version defines the v0.8.0 eight-VM execution policy.
+protocol_id: hyperplane-sweep-protocol-v6
+status: release_candidate_physical_gpu_and_eight_vm_validation_pending
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -104,7 +104,7 @@ execution:
   cpu_fallback_allowed: false
   cuda_simulator_allowed_for_production: false
   cpu_role: parallel_rounding_graph_loading_objective_auditing_and_independent_verification
-  worker_count_default: 6
+  worker_count_default: 8
   worker_assignment: stable_round_robin_registry_order
   max_graphs_per_worker_invocation: optional
   rounding_workers_default: 32

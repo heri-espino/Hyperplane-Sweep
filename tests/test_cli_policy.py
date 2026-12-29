@@ -1,7 +1,7 @@
 import json
 import pytest
 
-from hyperplane_sweep.benchmarks.cli import main
+from hyperplane_sweep.benchmarks.cli import main, _worker_parser
 
 
 def test_unknown_profile_command_is_rejected():
@@ -40,3 +40,13 @@ def test_production_run_displays_cuda_error_and_aborts_before_output(tmp_path, m
     assert exc.value.code == 2
     assert "ERROR: Production EVA requires a physical NVIDIA CUDA GPU" in capsys.readouterr().err
     assert not (tmp_path / "results").exists()
+
+
+def test_worker_cli_defaults_to_eight_workers():
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers(dest="command")
+    _worker_parser(subparsers)
+    args = parser.parse_args(["worker", "--benchmark", "gset"])
+    assert args.worker_count == 8

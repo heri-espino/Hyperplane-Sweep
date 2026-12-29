@@ -91,7 +91,7 @@ The six methods are GW, KMeansNM, HS, CHS, PHS32 and PHS96. One native iteration
 
 The primary convergence variable is native iteration count. Candidate directions, intervals, assignments and invalid reconstructions remain secondary work counters. Iteration counts are not equal-work units across methods; therefore quality-versus-iteration curves must be accompanied by quality-versus-CPU-seconds and quality-versus-wall-seconds curves.
 
-The canonical CPU worker count is 32 logical processors. All six VMs must use the same `--threads 32` setting unless a new protocol is approved. PHS32/PHS96 use a persistent 32-worker `ThreadPoolExecutor` over independent candidate arcs. The Numba arc kernel releases the GIL. PHS32 evaluates 32 candidates with up to 32 concurrent workers; PHS96 evaluates 96 candidates in three bounded waves of 32. This is CPU candidate parallelism, not GPU rounding. CUDA is used for EVA only. BLAS threads are limited to one to avoid nested oversubscription.
+The canonical CPU worker count is 32 logical processors. All eight VMs must use the same `--threads 32` setting unless a new protocol is approved. PHS32/PHS96 use a persistent 32-worker `ThreadPoolExecutor` over independent candidate arcs. The Numba arc kernel releases the GIL. PHS32 evaluates 32 candidates with up to 32 concurrent workers; PHS96 evaluates 96 candidates in three bounded waves of 32. This is CPU candidate parallelism, not GPU rounding. CUDA is used for EVA only. BLAS threads are limited to one to avoid nested oversubscription.
 
 G-Set and SNAP/DIMACS10:
 

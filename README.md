@@ -2,7 +2,7 @@
 
 **Version:** 0.8.0
 **Problem:** weighted Max-Cut with two parts (`k = 2`)
-**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default.
+**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — protocol v6; 31 paired rounding seeds by default.
 
 Hyperplane Sweep solves a vector relaxation of weighted Max-Cut using EVA and then compares six rounding algorithms: **GW, KMeansNM, HS, CHS, PHS32 and PHS96**. The campaign runner performs EVA once per graph, reuses that factor across all seed IDs and methods, saves complete trajectories and provenance, and independently verifies the resulting cuts.
 
@@ -63,65 +63,49 @@ The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a sep
 
 For each graph, the program verifies and loads the graph, solves and audits EVA once, then runs all six rounding methods for each paired seed. It saves complete EVA and rounding traces, final partitions, receipts, event records, checksums and hardware/software metadata. It only marks the graph complete after independent verification passes.
 
-### Six-VM distributed execution
+### Eight-VM distributed execution: G-Set and SNAP
 
-For the definitive campaigns, use the `worker` command. Each of the six VMs receives a stable worker index from `0` through `5`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
+The current distributed campaign uses **eight self-hosted Windows X64 VMs** and is deliberately limited to **G-Set (71 graphs) and SNAP/DIMACS10 (15 graphs)**. BiqMac is not part of this campaign. Each VM receives a stable worker index from `0` through `7`; the graph registry is divided deterministically in registry order by round-robin assignment. A graph is never split between VMs: one VM performs EVA and all six rounding methods for every seed of that graph.
 
-First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all six VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
+The workflow is [`.github/workflows/gset-snap-eight-vm.yml`](.github/workflows/gset-snap-eight-vm.yml). Its default mode is **preflight only**. Preflight requires eight distinct runner names and host names, an existing user-level Conda environment, a physical NVIDIA CUDA device, at least 32 available logical CPUs, 32 Numba threads, synchronized Windows time, identical Python dependency fingerprints and exact non-overlapping G-Set/SNAP assignments. No graph solve starts unless the eight-host gate passes.
 
-```bash
-git status --short          # must be empty
-git rev-parse HEAD          # record this source commit
-git push origin HEAD       # ensure the source commit is on GitHub
-git tag -a hyperplane-sweep-experiment001-source -m "Experiment001 source and protocol"
-git push origin hyperplane-sweep-experiment001-source
-# On each of the other VMs:
-git fetch --tags
-git checkout hyperplane-sweep-experiment001-source
-git status --short          # must be empty
-```
+The workflow updates only the existing `hyperplane-sweep` Conda environment with `conda env update --prefix <existing-prefix> --file environment.yml`. It never installs Conda, uses system Python, invokes system-wide pip, or requires administrator privileges. Every Python/project command on the Windows VMs runs through `conda run`. It sets `NUMBA_NUM_THREADS=32`, `OPENBLAS_NUM_THREADS=1` and `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1` before Python starts. The physical CUDA and graph-specific VRAM checks remain mandatory; no CPU fallback or rank/precision reduction is allowed.
 
-Configure GitHub write authentication after pinning the source. The worker uses the existing `origin` remote and publishes ordinary Git blobs directly to the repository; Git LFS is explicitly disabled for `results/`.
+A push to the campaign branch starts preflight only when the commit message contains `[preflight-gset-snap-8vm]`; `[run-gset-snap-8vm]` requests a full campaign batch. Once the workflow exists on the repository's default branch, `workflow_dispatch` exposes `preflight` and `run` modes, with preflight as the default. A full run is gated on successful preflight and creates an annotated source tag before worker execution.
 
-```bash
-# Run once on each VM to configure the Git credential helper
- gh auth login --hostname github.com --scopes repo
- gh auth setup-git
- git remote -v
-```
+All eight VMs must use the same clean source commit/tag, campaign ID, benchmark, graph selection, worker count, seed IDs, master seed, thread count, backend policy, protocol and publication branch. The canonical seeds are `0..30`, master seed is `2026`, and the six methods are GW, KMeansNM, HS, CHS, PHS32 and PHS96. Each VM uses 32 logical CPU workers for candidate batches. The workflow runs G-Set and then SNAP/DIMACS10 sequentially within each VM job, so both benchmark families use the same eight physical hosts.
 
-All six VMs must use the same campaign ID, benchmark, graph selection, worker count, seed IDs, master seed, thread count, backend policy, protocol, publication repository/branch and source commit. Only `--worker-id` and `--worker-index` differ. Use each index exactly once:
+The source commit is pinned before the run. The workflow publishes immutable graph bundles to `results/<benchmark>/experiment001/graphs/<graph>/` on the shared `results/experiment001-gset-snap` branch, based on the exact source branch. The two benchmarks have separate campaign manifests under `results/gset/experiment001/` and `results/snap_dimacs10/experiment001/`. GitHub is the durable source of truth; worker-local EVA factors and checkpoints stay under the persistent user directory `%LOCALAPPDATA%\Hyperplane-Sweep\runs`, outside the Actions checkout. Ordinary VM shutdown resumes checkpoints; a full local-storage reset skips already published graphs and recomputes only unfinished graphs.
 
-| VM | `--worker-id` | `--worker-index` |
-|---|---|---:|
-| VM 1 | `vm01` | 0 |
-| VM 2 | `vm02` | 1 |
-| VM 3 | `vm03` | 2 |
-| VM 4 | `vm04` | 3 |
-| VM 5 | `vm05` | 4 |
-| VM 6 | `vm06` | 5 |
+For manual execution on a cloned VM, first check out the exact tagged source commit and verify `git status --short` is empty. Configure GitHub write authentication through Git Credential Manager, `gh auth setup-git` or SSH; never put tokens in the repository. Use the same command on all VMs, changing only the worker ID and index. Always run it through the existing Conda environment:
 
 ```powershell
-# Set before Python/Numba starts; use the same setting on all six VMs.
 $env:NUMBA_NUM_THREADS = "32"
-# VM 01 (repeat on the other VMs with their unique ID and index)
-hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
-  --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+$env:OPENBLAS_NUM_THREADS = "1"
+$env:CONDA_DLL_SEARCH_MODIFICATION_ENABLE = "1"
+
+# VM 01; repeat with unique worker IDs and indices 0..7.
+conda run --no-capture-output --name hyperplane-sweep hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
+  --graphs all --worker-id VM01 --worker-index 0 `
+  --worker-count 8 --threads 32 --branch results/experiment001-gset-snap `
+  --base-branch feature/eight-vm-gset-snap-campaign --fetch-missing
+
+# Then run the SNAP shard with the same worker index and shared options.
+conda run --no-capture-output --name hyperplane-sweep hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
+  --graphs all --worker-id VM01 --worker-index 0 `
+  --worker-count 8 --threads 32 --branch results/experiment001-gset-snap `
+  --base-branch feature/eight-vm-gset-snap-campaign --fetch-missing
 ```
 
-`--max-graphs 3` means that this invocation publishes at most three newly completed graphs from that VM's deterministic round-robin shard. For example, VM 1 receives registry positions 0, 6, 12, ... rather than necessarily receiving consecutive G1, G2, G3; this spreads large and small instances across workers. Run the exact same command again after restarting the VM: the worker checks GitHub first, skips every graph already published, resumes any interrupted local graph from its checkpoints, and continues with the next assigned graph. Remove `--max-graphs` to let the worker process its entire shard.
+The Actions workflow processes a bounded batch per VM per invocation (one newly published graph by default for each benchmark). Rerun the same campaign ID to continue; already published graph bundles are skipped and local checkpoints are resumed. Do not use `--max-graphs` manually for a complete shard. A changed source/protocol requires a new sequential campaign ID. If a VM is permanently lost, reassign its unfinished graphs only after confirming the original worker is stopped; completed graph paths are immutable.
 
-For another benchmark, all six workers use the same campaign ID and options, changing only the benchmark and worker index:
+Monitor coverage from a clean clone:
 
-```powershell
-hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
-  --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
-
-hyperplane-sweep worker --benchmark biqmac --campaign-id experiment001 `
-  --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+```bash
+hyperplane-sweep remote-status --benchmark gset --campaign-id experiment001 --graphs all \
+  --branch results/experiment001-gset-snap --base-branch feature/eight-vm-gset-snap-campaign
+hyperplane-sweep remote-status --benchmark snap_dimacs10 --campaign-id experiment001 --graphs all \
+  --branch results/experiment001-gset-snap --base-branch feature/eight-vm-gset-snap-campaign
 ```
 
 CUDA is mandatory; there is no flag to disable the requirement and no CPU fallback. Every VM must pass the physical-device/driver preflight and each graph must pass its rank-specific VRAM preflight. If a VM cannot fit the prescribed rank and precision, it must not run that graph. Do not silently change rank, precision or backend.

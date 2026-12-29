@@ -404,7 +404,7 @@ class GitHubPublisher:
                 self._git("config", "user.email", os.environ.get("HS_GIT_AUTHOR_EMAIL", "hyperplane-sweep-worker@users.noreply.github.com"), cwd=worktree)
                 self._git("commit", "--no-gpg-sign", "-m", message, cwd=worktree)
 
-                # Keep the temporary worktree alive across retries. Six VMs may
+                # Keep the temporary worktree alive across retries. Eight VMs may
                 # push different graph directories at nearly the same time.
                 for push_attempt in range(1, self.retries + 1):
                     local_commit = self._git("rev-parse", "HEAD", cwd=worktree).stdout.decode().strip()
