@@ -65,6 +65,7 @@ An implemented feature or passing software test does not by itself close a scien
 ## Scientific protocol and publication release
 
 - [ ] Freeze graph lists, raw/canonical hashes, source URLs, reference CSVs/checksums/provenance, rank, precision, CUDA backend, seed IDs, RNG derivation, stopping rules, budgets, worker/thread settings and dependency lock.
+- [ ] Complete the PCAG103A-13 one-graph/one-seed BiqMac pilot, including exact host check, physical CUDA preflight, all-178 reference mapping, six-method execution, graph-bundle publication and independent remote verification.
 - [ ] Validate all 71 G-Set, all 15 SNAP/DIMACS10 and all 178 native BiqMac instances from a clean environment.
 - [ ] Verify MatrixMarket symmetry/weight semantics and parsed edge counts against official metadata.
 - [ ] Audit BiqMac archive licensing, graph identity, edge semantics and any available optimum certificates.

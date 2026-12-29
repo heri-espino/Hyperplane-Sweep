@@ -1,0 +1,129 @@
+name: BiqMac PCAG103A-13 pilot
+
+on:
+  push:
+    branches:
+      - feature/biqmac-published-optimum-stopping
+    paths:
+      - .github/workflows/biqmac-pcag103a13-pilot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: biqmac-pcag103a13-pilot
+  cancel-in-progress: false
+
+jobs:
+  cpu-validation:
+    name: CPU regression preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -e '.[test]'
+      - name: Run complete regression suite
+        run: python -m pytest -q
+        env:
+          NUMBA_NUM_THREADS: '2'
+          OPENBLAS_NUM_THREADS: '1'
+      - name: Compile source tree
+        run: python -m compileall -q src
+
+  pcag103a13-pilot:
+    name: One-graph BiqMac pilot on PCAG103A-13
+    needs: cpu-validation
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CUDA and test extras
+        run: python -m pip install -e ".[cuda,test]"
+      - name: Confirm exact PCAG103A-13 host and available CPU workers
+        id: machine
+        shell: pwsh
+        run: |
+          $machine = $env:COMPUTERNAME
+          Write-Host "Runner machine: $machine"
+          if ($machine -notmatch '(?i)^PCAG103A-13$') {
+            throw "Refusing to run: expected PCAG103A-13, got $machine"
+          }
+          $threads = python -c "import psutil; print(min(32, len(psutil.Process().cpu_affinity())))"
+          if ([int]$threads -lt 1) { throw "No CPU workers are available to this runner process" }
+          Write-Host "Configured CPU workers: $threads"
+          "threads=$threads" >> $env:GITHUB_OUTPUT
+      - name: Require physical NVIDIA CUDA
+        shell: pwsh
+        run: |
+          python -c "from hyperplane_sweep.eva.backend_selection import require_physical_cuda; print(require_physical_cuda())"
+      - name: Capture runner hardware
+        shell: pwsh
+        run: |
+          hyperplane-sweep hardware --output "$env:RUNNER_TEMP\pcag-hardware.json"
+      - name: Fetch and audit the official BiqMac archive
+        shell: pwsh
+        run: |
+          hyperplane-sweep fetch --benchmark biqmac
+          hyperplane-sweep list --benchmark biqmac
+      - name: Refresh and commit source provenance
+        shell: pwsh
+        run: |
+          $branch = "feature/biqmac-published-optimum-stopping"
+          $refspec = "refs/heads/" + $branch + ":refs/remotes/origin/" + $branch
+          git fetch origin $refspec
+          $remoteHead = (git rev-parse "refs/remotes/origin/$branch").Trim()
+          if ($remoteHead -ne $env:GITHUB_SHA) {
+            throw "The feature branch advanced during preflight. Refusing to publish from a stale source commit."
+          }
+          python scripts/update_sha256_manifest.py
+          git add provenance/SHA256SUMS
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh provenance checksums for PCAG BiqMac pilot"
+            git push origin "HEAD:refs/heads/$branch"
+          }
+      - name: Inspect the exact one-graph, one-seed worker plan
+        shell: pwsh
+        run: |
+          $planText = hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads "${{ steps.machine.outputs.threads }}" --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --dry-run
+          $plan = $planText | ConvertFrom-Json
+          if ($plan.assigned_graphs.Count -ne 1 -or $plan.assigned_graphs[0] -ne "g05_60.0") {
+            throw "Unexpected graph assignment in worker dry-run"
+          }
+          if ($plan.seed_ids.Count -ne 1 -or $plan.seed_ids[0] -ne 0) {
+            throw "Unexpected seed assignment in worker dry-run"
+          }
+          if ($plan.methods.Count -ne 6) {
+            throw "Expected exactly six rounding methods"
+          }
+      - name: Execute and publish the BiqMac pilot
+        shell: pwsh
+        run: |
+          hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads "${{ steps.machine.outputs.threads }}" --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --local-root runs
+      - name: Verify the graph bundle from GitHub
+        shell: pwsh
+        run: |
+          hyperplane-sweep remote-status --benchmark biqmac --campaign-id experiment001 --graphs g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping
+          hyperplane-sweep verify-published --benchmark biqmac --campaign-id experiment001 --graph g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --local-root verification-runs/biqmac-experiment001
+      - name: Upload local runner evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcag103a-13-biqmac-experiment001
+          path: |
+            runs/biqmac/experiment001/pcag103a-13/**
+            ${{ runner.temp }}\pcag-hardware.json
+          if-no-files-found: warn

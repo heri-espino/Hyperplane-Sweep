@@ -523,16 +523,10 @@ For each graph, each method and each seed, the rounding runner checks the incumb
 The stop reason is published_optimum_reached, not certified_optimum: a published value is a benchmark target, not an independently generated proof. A cut above the target by more than the absolute tolerance (1e-6) is a hard reference/objective mismatch. G-Set and SNAP references remain descriptive and never trigger early stopping. See data/benchmarks/references/README.md and docs/EXPERIMENTAL_PROTOCOL.md.
 
 
-### First BiqMac pilot
+### PCAG103A-13 BiqMac pilot
 
-After fetching the archive, run the registry check and a non-executing plan:
+The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml`. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then requires the self-hosted Windows X64 runner to report the exact host PCAG103A-13 and pass the project's physical-NVIDIA-CUDA preflight.
 
-```powershell
-hyperplane-sweep fetch --benchmark biqmac
-hyperplane-sweep list --benchmark biqmac
-hyperplane-sweep run --benchmark biqmac --graphs g05_60.0 --seed-ids 0 --threads 32 --run-dir results/pilot-biqmac-g05_60.0-seed0 --dry-run
-```
+The pilot fetches and audits the official archive, checks all 178 archive names/families/vertex counts against the pinned reference registry, and runs exactly one graph (`g05_60.0`), one seed (0), and all six rounding methods. EVA is solved once. Each method/seed stops independently on its published optimum or after 300 active seconds; KMeansNM may also stop at a fixed point.
 
-If the dry-run shows one graph, seed 0 and six methods, remove --dry-run to execute the pilot. EVA runs once; each of the six method/seed trajectories independently stops at its published optimum or 300 seconds (KMeansNM may also stop at a fixed point).
-
-Before the pilot, refresh the source checksum manifest with `python scripts/update_sha256_manifest.py`, then commit and push the updated provenance/SHA256SUMS file.
+The workflow uses `hyperplane-sweep worker` with a one-worker shard, so the independently verified graph bundle is published atomically to this feature branch under `results/biqmac/experiment001/graphs/`. The full 178-graph, 31-seed campaign is not launched by this pilot. Review the published bundle and its stop receipts before authorizing a larger campaign.

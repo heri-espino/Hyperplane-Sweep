@@ -54,15 +54,10 @@ No definitive full benchmark campaign or journal result is claimed by this sourc
 - Each campaign snapshots its selected reference CSV and records SHA-256. The verifier checks the snapshot, row mapping, stop reason and target hit.
 
 
-## VM 01 pilot commands
+## PCAG103A-13 BiqMac pilot
 
-After checking out this branch and reinstalling the editable package:
+The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. It runs the CPU test suite first, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
 
-1. Refresh the checksum manifest: python scripts/update_sha256_manifest.py; commit the updated provenance/SHA256SUMS.
-2. Fetch the archive: hyperplane-sweep fetch --benchmark biqmac.
-3. Validate exact archive/reference mapping: hyperplane-sweep list --benchmark biqmac.
-4. Inspect the one-graph/one-seed plan with --dry-run.
-5. Run g05_60.0, seed 0, all six methods. EVA is solved once; only the individual method/seed stops when its published optimum is reached, otherwise at 300 seconds.
-6. Verify and report the run directory before expanding the campaign.
+The pilot is intentionally restricted to `g05_60.0`, seed 0, and all six methods. It fetches/audits the BiqMac archive, checks the complete 178-row reference mapping, refreshes and commits `provenance/SHA256SUMS`, checks the worker dry-run, and then executes one graph-level worker shard. The worker publishes the independently verified bundle to this feature branch under `results/biqmac/experiment001/graphs/`. It uses the 300-second per-method/seed cap and published-optimum stopping; no full campaign is launched.
 
-No tests or benchmark runs have been executed from this branch.
+After the workflow completes, inspect its run log, the remote campaign status, the published graph bundle and each method receipt. Confirm that target hits are labelled `published_optimum_reached`, never `certified_optimum`, and that only the matching method/seed stops. Do not expand to all 178 graphs or 31 seeds until this pilot and the physical CUDA checks pass.
