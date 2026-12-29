@@ -1,9 +1,5 @@
 name: BiqMac PCAG103A-13 pilot
-# Explicit launch authorization: retry Conda-managed CUDA 13.2 setup after removing the unsupported flag.
-# Explicit launch authorization: install Conda-managed CUDA 13.2 runtime and retry preflight.
-# Explicit diagnostic launch: inspect driver and CUDA runtime without starting a graph solve.
-# Explicit launch authorization: retry after switching to Windows PowerShell 5.1.
-# Explicit launch authorization: one graph, seed 0, six methods; not the full campaign.
+# Gated launch: only a commit containing [run-biqmac-pilot] starts the jobs.
 
 # On this feature branch, a push launches the pilot only when the commit
 # message explicitly contains [run-biqmac-pilot]. Ordinary workflow edits
@@ -146,25 +142,25 @@ jobs:
         shell: powershell
         run: |
           $probe = @'
-import ctypes
-import os
-import sys
+          import ctypes
+          import os
+          import sys
 
-dll_dir = os.path.join(sys.prefix, "Library", "bin")
-print("CONDA_PREFIX=" + str(os.environ.get("CONDA_PREFIX")))
-print("sys.prefix=" + sys.prefix)
-print("CONDA_DLL_SEARCH_MODIFICATION_ENABLE=" + str(os.environ.get("CONDA_DLL_SEARCH_MODIFICATION_ENABLE")))
-print("DLL_DIR=" + dll_dir)
-cudart = os.path.join(dll_dir, "cudart64_13.dll")
-print("cudart_exists=" + str(os.path.isfile(cudart)))
-dll_handle = os.add_dll_directory(dll_dir)
-ctypes.WinDLL(cudart)
-print("cudart64_13.dll loaded")
-from cuda.bindings import runtime
-print("cuda.bindings.runtime imported")
-from numba import cuda
-print("numba.cuda imported; available=" + str(cuda.is_available()))
-'@
+          dll_dir = os.path.join(sys.prefix, "Library", "bin")
+          print("CONDA_PREFIX=" + str(os.environ.get("CONDA_PREFIX")))
+          print("sys.prefix=" + sys.prefix)
+          print("CONDA_DLL_SEARCH_MODIFICATION_ENABLE=" + str(os.environ.get("CONDA_DLL_SEARCH_MODIFICATION_ENABLE")))
+          print("DLL_DIR=" + dll_dir)
+          cudart = os.path.join(dll_dir, "cudart64_13.dll")
+          print("cudart_exists=" + str(os.path.isfile(cudart)))
+          dll_handle = os.add_dll_directory(dll_dir)
+          ctypes.WinDLL(cudart)
+          print("cudart64_13.dll loaded")
+          from cuda.bindings import runtime
+          print("cuda.bindings.runtime imported")
+          from numba import cuda
+          print("numba.cuda imported; available=" + str(cuda.is_available()))
+          '@
           & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $probe
           if ($LASTEXITCODE -ne 0) { throw "Windows could not load the CUDA runtime/bindings from the existing Conda environment." }
 

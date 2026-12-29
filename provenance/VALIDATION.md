@@ -80,3 +80,6 @@ CPU validation remains separate: GitHub-hosted Ubuntu run [52430543978](https://
 
 
 The CUDA-runtime import attempt (GitHub Actions run [52434374428](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52434374428)) installed the Conda CUDA 13.2 overlay successfully. The `cudart64_13.dll` file was present in the environment's `Library/bin`, but importing CUDA Python's `_rt` extension failed with Windows DLL-load error 126. This indicates a remaining DLL dependency/search-path issue; it does not mean the driver or GPU is absent. The corrected workflow and `install.bat` now enable Conda's Windows DLL search modification and explicitly test loading `cudart64_13.dll` and the CUDA Python bindings before the physical-GPU preflight. No BiqMac graph archive was fetched and no scientific execution occurred.
+
+
+A configuration-only push (GitHub Actions run [52435163322](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52435163322)) was rejected before job creation because the embedded Python here-string in the YAML `run: |` block was not indented as YAML block content. No job ran and no runner/environment/experiment state changed. The workflow block has been re-indented and the next push validates it with the pilot jobs gated by the explicit commit-message marker.
