@@ -8,15 +8,15 @@
     "selected_backend_required": "cuda"
   },
   "benchmark": "gset",
-  "campaign_id": "experiment005",
-  "campaign_identity_sha256": "24cef49fe5770a7d33af1aad8c68b3ec31109ea9d308553c4ad896a192b64358",
+  "campaign_id": "experiment007",
+  "campaign_identity_sha256": "fef61a029f38564828367d6c5583db5f3533771668aa0d65a1f3e26188d780fb",
   "conda_explicit_lock_sha256": "2618d48ca4c4eb752826c8c8b36c179545de67bd02acce86773c79dbdcbcde91",
-  "created_at_utc": "2026-12-29T08:20:10.078553+00:00",
+  "created_at_utc": "2026-12-29T14:09:18.564882+00:00",
   "dataset_registry": {
     "path": "configs/datasets/gset.csv",
     "sha256": "07a1319bfcf1b013835c1586bdc593277aec69093df8e9c04da0c66cd6420603"
   },
-  "environment_fingerprint": "c2b64aeca45a94fc0fee95ca0e3f4f57e7eb557cb797b290ea0b1751c39e2b83",
+  "environment_fingerprint": "c6491e55737343e070e315389f6bc9c308f1491d7977130d3b649991c130ba1d",
   "eva_config_requested": {
     "angular_tolerance": 0.001,
     "audit_interval_sweeps": 20,
@@ -34,6 +34,26 @@
     "storage": "resident",
     "unit_tolerance": 1e-06
   },
+  "extension": {
+    "additional_iterations": 25623,
+    "advanced_trajectories": 31,
+    "elapsed_seconds_including_verification": 148.8754670000635,
+    "factor_recovery": "original_vm_factor",
+    "finished_at_utc": "2026-12-29T14:09:18.442186+00:00",
+    "gw_patience_enabled": false,
+    "legacy_reconstructed_trajectories": 186,
+    "maximum_iterations": 1000,
+    "note": "Only additional iterations enter existing trajectory clocks. Legacy reconstruction/verification overhead is separate.",
+    "parent_campaign_identity_sha256": "24cef49fe5770a7d33af1aad8c68b3ec31109ea9d308553c4ad896a192b64358",
+    "parent_commit": "9c0dde437527323fcbd56208593f31e3eb8e8587",
+    "parent_graph_identity_sha256": "2c4497f84628ff76a275f76b34f54d99d346097b9beda6f493a843a866ff9e1c",
+    "parent_protocol_sha256": "8fac1d9459f515145178e874b5a3e8b076200ffb3bce16a544399607d3648b70",
+    "parent_source_commit_sha": "a2def2dfbb636e770149a93986bef0c8ef4f2feb",
+    "patience": 100,
+    "previous_max_iterations": 1000,
+    "previous_patience": 100,
+    "started_at_utc": "2026-12-29T14:06:49.566086+00:00"
+  },
   "hardware_fingerprint": "89cc65f9517e517af6e585be1f0540e6700af5a225577f44ef7568a3460e8c5e",
   "master_seed": 2026,
   "methods": [
@@ -44,8 +64,8 @@
     "phs32",
     "phs96"
   ],
-  "protocol_id": "hyperplane-sweep-protocol-v8",
-  "protocol_sha256": "8fac1d9459f515145178e874b5a3e8b076200ffb3bce16a544399607d3648b70",
+  "protocol_id": "hyperplane-sweep-protocol-v10",
+  "protocol_sha256": "84fd259e78e67ab0f47ee1a5ad87d7456299ac1bace645dfa28ac377a6e66ddd",
   "rank_policy": {
     "biqmac": "min(n, ceil(sqrt(2*(n+1))))",
     "gset": "min(n, ceil(sqrt(2*(n+1))))",
@@ -56,6 +76,7 @@
     "checkpoint_every_rounds": 10,
     "checkpoint_seconds": 30.0,
     "direction_budget": 100000000,
+    "gw_patience_enabled": false,
     "iteration_patience": 100,
     "max_rounds": 1000,
     "optimality_tolerance": 1e-08,
@@ -132,8 +153,8 @@
       "stop_on_reference_optimum": false
     }
   ],
-  "source_commit_sha": "a2def2dfbb636e770149a93986bef0c8ef4f2feb",
-  "source_fingerprint_sha256": "8da3233efe6d4879a07d1a7c64f48d9e1db3c347b3b8d446e2b8c31a4713af71",
+  "source_commit_sha": "76d1bc5cfe22516ae908bb05231e662597e486ab",
+  "source_fingerprint_sha256": "c79128426fc9fdccc143296f6dbba07a6a7850ff0e9b5cc5d1426042b707bac3",
   "source_working_tree_clean": true,
   "storage_policy": "EVA factors and active checkpoints remain on worker-local storage; completed graph evidence is committed to GitHub",
   "worker_count": 8

@@ -1,6 +1,6 @@
-# Active G-Set protocol v8 for Hyperplane-Sweep 0.8.1.dev0.
-protocol_id: hyperplane-sweep-protocol-v8
-status: gset_31_seed_patience100_iterations1000_trial
+# Active G-Set/SNAP protocol v10 for Hyperplane-Sweep 0.8.1.dev0.
+protocol_id: hyperplane-sweep-protocol-v10
+status: gset_snap_full_31_seed_common_stopping
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -79,10 +79,13 @@ rounding:
     regime: patience
     iteration_patience: 100
     max_iterations: 1000
+    gw_patience_enabled: false
+    allow_monotone_budget_extensions: true
   snap_dimacs10:
     regime: patience
-    iteration_patience: 10
-    max_iterations: 500000
+    iteration_patience: 100
+    max_iterations: 1000
+    gw_patience_enabled: false
   biqmac:
     regime: time
     max_wall_seconds: 300
@@ -134,6 +137,7 @@ storage:
   retain_raw_trajectory: true
   retain_best_partition: true
   factor_and_active_checkpoints: worker_local_only
+  gset_completed_factor_and_compact_terminal_state: retain_in_graph_bundle
   completed_graph_results: publish_to_github_repository
   git_lfs: forbidden
   ordinary_git_blobs_only: true
@@ -156,7 +160,9 @@ publication:
   retry_non_fast_forward_with_fetch_rebase: true
   force_push: false
   immutable_graph_paths: true
-  include_eva_factor_arrays: false
+  gset_explicit_verified_extension: compare_and_swap_revision_same_path
+  include_eva_factor_arrays: false  # default for non-G-Set
+  include_final_gset_eva_factor: true
   include_rounding_checkpoints: false
   include_initial_normals_and_partitions: true
   include_all_final_partitions: true
