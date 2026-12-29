@@ -36,7 +36,7 @@ def test_production_run_displays_cuda_error_and_aborts_before_output(tmp_path, m
     monkeypatch.setattr(backend_selection, "require_physical_cuda", lambda: (_ for _ in ()).throw(
         RuntimeError("Production EVA requires a physical NVIDIA CUDA GPU. No experiment was started.")))
     with pytest.raises(SystemExit) as exc:
-        main(["run", "--benchmark", "gset", "--graphs", "G1"])
+        main(["run", "--benchmark", "gset", "--graphs", "G1", "--threads", "2"])
     assert exc.value.code == 2
     assert "ERROR: Production EVA requires a physical NVIDIA CUDA GPU" in capsys.readouterr().err
     assert not (tmp_path / "results").exists()

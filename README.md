@@ -1,8 +1,8 @@
 # Hyperplane Sweep
 
-**Version:** 0.8.0
+**Version:** 0.8.1.dev0
 **Problem:** weighted Max-Cut with two parts (`k = 2`)
-**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default.
+**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default; protocol v6.
 
 Hyperplane Sweep solves a vector relaxation of weighted Max-Cut using EVA and then compares six rounding algorithms: **GW, KMeansNM, HS, CHS, PHS32 and PHS96**. The campaign runner performs EVA once per graph, reuses that factor across all seed IDs and methods, saves complete trajectories and provenance, and independently verifies the resulting cuts.
 
@@ -59,7 +59,7 @@ hyperplane-sweep run --benchmark snap_dimacs10 --graphs amazon,dblp --threads 32
 hyperplane-sweep run --benchmark biqmac --graphs all --threads 32
 ```
 
-The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v5.
+The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v6.
 
 For each graph, the program verifies and loads the graph, solves and audits EVA once, then runs all six rounding methods for each paired seed. It saves complete EVA and rounding traces, final partitions, receipts, event records, checksums and hardware/software metadata. It only marks the graph complete after independent verification passes.
 
@@ -411,9 +411,10 @@ The conjunction prevents a method with very fast iterations from stopping after 
 **Native BiqMac Max-Cut:**
 
 - Maximum active algorithm wall time: **300 seconds per graph/seed/method**.
-- Stop immediately when an explicitly audited certified optimum is reached.
+- Each method/seed stops immediately when its incumbent reaches that graph's published BiqMac optimum within the row-specific absolute tolerance (default 1e-6).
+- Only the matching method/seed stops; all other methods and seeds continue.
 - KMeansNM may stop earlier at a fixed point.
-- A best-known feasible reference is not a certificate and does not trigger early termination.
+- A published optimum hit is recorded as published_optimum_reached, not as an independently audited mathematical certificate. A cut exceeding the target beyond tolerance is a hard reference/objective mismatch.
 
 All methods accept a new incumbent only when the cut improves by more than `1e-8`. The best partition is retained independently of the current candidate state. The final partition is rescored independently on the original graph.
 
@@ -443,13 +444,13 @@ hyperplane-sweep fetch --benchmark biqmac
 - **SNAP/DIMACS10:** 15 graph identities; MatrixMarket files are downloaded and checked against manifest dimensions, with raw and canonical SHA-256 recorded. EVA rank is exactly 100.
 - **BiqMac:** 178 native weighted Max-Cut instances. The native Mac archive is used, not the Biq QUBO formulation. Signed and real-valued edge weights are retained. The archive audit verifies members and parsing; it does not certify optimum values.
 
-Reference cuts are classified as certified optimum, best-known feasible, unavailable or unverified. Only an audited certificate can trigger certified-optimum stopping.
+Reference values retain distinct classifications: certified optimum, published optimum, best-known feasible, unavailable or unverified. A BiqMac published optimum can trigger only the separate published_optimum_reached stop reason; it is never labelled as an independently audited certificate. G-Set and SNAP references are descriptive and do not trigger early stopping.
 
 ## 8. Results, provenance and verification
 
 Each campaign records:
 
-- `experiment_manifest.json`, `protocol.yaml` and `dataset_manifest.json` (plus a frozen `dataset_registry.csv` when applicable): exact protocol/configuration/source identity, selected graph records, source URLs, raw hashes and registry snapshot;
+- `experiment_manifest.json`, `protocol.yaml` and `dataset_manifest.json` (plus frozen `dataset_registry.csv` and `reference_registry.csv` snapshots): exact protocol/configuration/source identity, selected graph records, source URLs, raw hashes and registry checksums;
 - `hardware.json` / `hardware_final.json`: CPU model, core counts, RAM, GPU/VRAM, driver, platform and storage inventory;
 - `environment.json` and `environment-lock.txt`: Python/dependency versions, exact `pip freeze`, BLAS/threadpool details, Git state and source fingerprint;
 - `resource_usage.json`: sampled peak process RSS, system memory availability, CPU utilization, system-wide NVIDIA GPU utilization and VRAM observations;
@@ -511,3 +512,23 @@ The v0.8.0 test suite was not executed during packaging; the validation receipt 
 - Implementation attribution and relevant scholarly references are maintained in [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md). The repository tree contains no development-history snapshots or superseded package inventories.
 
 Before modifying the algorithms or protocol, read [`AGENTS.md`](AGENTS.md), [`HANDOFF.md`](HANDOFF.md), [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md), [`docs/EXPERIMENTAL_PROTOCOL.md`](docs/EXPERIMENTAL_PROTOCOL.md), [`docs/REPRODUCIBILITY_AND_VERIFICATION.md`](docs/REPRODUCIBILITY_AND_VERIFICATION.md) and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
+
+
+## BiqMac published-optimum stopping (protocol v6)
+
+The BiqMac reference registry at data/benchmarks/references/biqmac-reference-values.csv contains 178 values transcribed from the official Biq Mac Library Tables 6–10. Before a campaign, the registry loader requires exact agreement between all 178 archive filenames, family labels and vertex counts.
+
+For each graph, each method and each seed, the rounding runner checks the incumbent against the published optimum after initialization and after every completed native iteration. Reaching the target stops only that one method/seed trajectory; all other methods and seeds continue. If it is not reached, the trajectory stops at 300 active wall-clock seconds. KMeansNM retains its fixed-point stop.
+
+The stop reason is published_optimum_reached, not certified_optimum: a published value is a benchmark target, not an independently generated proof. A cut above the target by more than the absolute tolerance (1e-6) is a hard reference/objective mismatch. G-Set and SNAP references remain descriptive and never trigger early stopping. See data/benchmarks/references/README.md and docs/EXPERIMENTAL_PROTOCOL.md.
+
+
+### PCAG103A-13 BiqMac pilot
+
+The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml`. On this feature branch it starts only from a push whose commit message contains `[run-biqmac-pilot]`; ordinary workflow edits skip both jobs. GitHub's `workflow_dispatch` control becomes available once the workflow is present on the default branch. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then targets the self-hosted Windows X64 runner and verifies the exact host name PCAG103A-13.
+
+**Windows environment requirement:** PCAG103A-13 is not an administrator. The workflow uses the existing user-level Conda environment `hyperplane-sweep` defined by `environment.yml`, locates Conda through `scripts/find-conda.bat`, and runs every Python/project command through `conda run`. It does not use `actions/setup-python`, system Python or system-wide pip on the PCAG runner. The runner provides Windows PowerShell 5.1, not PowerShell Core, so workflow steps use `shell: powershell`. If the existing environment is unavailable to the runner service account, the workflow stops without installing another Python distribution. CUDA runtime/toolkit libraries are installed inside the same Conda environment using the PCAG-specific `environment.pcag103a13.yml` specification (`numba-cuda=0.30.4`, `cuda-version=13.2`). The NVIDIA driver must already be installed at system level. The workflow checks driver visibility before CUDA initialization, enables Conda's Windows DLL search modification with `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1`, and verifies CUDA DLL loading. It requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`.
+
+The pilot fetches and audits the official archive, checks all 178 archive names/families/vertex counts against the pinned reference registry, and runs exactly one graph (`g05_60.0`), one seed (0), and all six rounding methods. EVA is solved once. Each method/seed stops independently on its published optimum or after 300 active seconds; KMeansNM may also stop at a fixed point.
+
+The workflow uses `hyperplane-sweep worker` with a one-worker shard, so the independently verified graph bundle is published atomically to this feature branch under `results/biqmac/experiment001/graphs/`. The full 178-graph, 31-seed campaign is not launched by this pilot. Review the published bundle and its stop receipts before authorizing a larger campaign.

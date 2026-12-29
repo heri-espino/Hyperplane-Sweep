@@ -385,12 +385,22 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
             graph_items.append({"graph_id": rec.graph_id, "name": rec.name,
                                 "directory": folder, "record": rec.to_dict()})
         registry_path = ROOT / "configs" / "datasets" / f"{args.benchmark}.csv"
+        reference_paths = {rec.reference_registry_path for rec in records if rec.reference_registry_path}
+        if len(reference_paths) != 1:
+            raise ValueError(f"Expected exactly one pinned reference registry for {args.benchmark}, found {sorted(reference_paths)}")
+        reference_registry_path = ROOT / next(iter(reference_paths))
+        reference_registry_sha = sha256(reference_registry_path)
+        if any(rec.reference_registry_sha256 != reference_registry_sha for rec in records):
+            raise ValueError("Selected graph records do not share the current reference-registry SHA-256")
         dataset_manifest = {
-            "schema_version": 1,
+            "schema_version": 2,
             "benchmark": args.benchmark,
             "registry_path": registry_path.relative_to(ROOT).as_posix() if registry_path.exists() else None,
             "registry_sha256": sha256(registry_path) if registry_path.exists() else None,
             "registry_snapshot": "dataset_registry.csv" if registry_path.exists() else None,
+            "reference_registry_path": reference_registry_path.relative_to(ROOT).as_posix(),
+            "reference_registry_sha256": reference_registry_sha,
+            "reference_registry_snapshot": "reference_registry.csv",
             "selected_graphs": [_stable_dataset_record(rec) for rec in records],
             "local_input_paths": [{"graph": rec.name, "path": str(rec.path)} for rec in records],
             "seed_ids": seed_ids,
@@ -400,6 +410,7 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
         atomic_json(run_dir / "dataset_manifest.json", dataset_manifest)
         if registry_path.exists():
             shutil.copy2(registry_path, run_dir / "dataset_registry.csv")
+        shutil.copy2(reference_registry_path, run_dir / "reference_registry.csv")
         manifest = {
             "schema_version": 2,
             "run_id": run_dir.name,
@@ -429,6 +440,14 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
         registry_path = ROOT / frozen_dataset.get("registry_path", "")
         if registry_path.exists() and sha256(registry_path) != frozen_dataset.get("registry_sha256"):
             raise ValueError("Resume rejected: current dataset registry differs from the frozen snapshot")
+    reference_snapshot = frozen_dataset.get("reference_registry_snapshot")
+    reference_registry_path = ROOT / frozen_dataset.get("reference_registry_path", "")
+    if not reference_snapshot or not (run_dir / reference_snapshot).is_file():
+        raise ValueError("Frozen benchmark reference-registry snapshot is missing")
+    if sha256(run_dir / reference_snapshot) != frozen_dataset.get("reference_registry_sha256"):
+        raise ValueError("Frozen benchmark reference-registry snapshot is corrupted")
+    if not reference_registry_path.is_file() or sha256(reference_registry_path) != frozen_dataset.get("reference_registry_sha256"):
+        raise ValueError("Resume rejected: current benchmark reference registry differs from the frozen snapshot")
     current_source_fingerprint = source_fingerprint()
     if args.resume and manifest.get("source_fingerprint_sha256") != current_source_fingerprint:
         raise ValueError("Resume rejected: source fingerprint differs from the original run")
@@ -528,6 +547,13 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
                     expected_vertices=rec.get("expected_n"), expected_edges=rec.get("expected_m"),
                     reference_cut=rec.get("reference_cut"),
                     reference_status=rec.get("reference_status", "unverified"),
+                    reference_basis=rec.get("reference_basis"),
+                    reference_source_url=rec.get("reference_source_url"),
+                    reference_table=rec.get("reference_table"),
+                    stop_on_reference_optimum=bool(rec.get("stop_on_reference_optimum", False)),
+                    reference_tolerance=float(rec.get("reference_tolerance", 1e-6)),
+                    reference_registry_path=rec.get("reference_registry_path"),
+                    reference_registry_sha256=rec.get("reference_registry_sha256"),
                     certified_optimum=certified, certificate_sha256=rec.get("certificate_sha256"),
                     protocol_sha256=protocol_sha, hardware_fingerprint=hardware_fp,
                     event_callback=event_callback,

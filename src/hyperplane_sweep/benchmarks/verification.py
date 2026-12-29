@@ -389,6 +389,21 @@ def _verify_rounding_trace(data, receipt, graph, labels, errors, prefix):
         budget = int(float(policy.get("wall_seconds", 0)) * 1e9)
         if budget <= 0 or stop_elapsed < budget:
             errors.append(f"{prefix}: wall-limit stop occurred before its declared budget")
+    elif stop_reason == "published_optimum_reached":
+        target = policy.get("reference_target")
+        tolerance = float(policy.get("reference_target_tolerance", 0.0))
+        if not policy.get("stop_on_reference_target") or target is None:
+            errors.append(f"{prefix}: published-optimum stop has no enabled reference target")
+        elif tolerance <= 0 or abs(float(best[-1]) - float(target)) > tolerance:
+            errors.append(f"{prefix}: published-optimum stop did not reach the pinned target within tolerance")
+        elif float(best[-1]) > float(target) + tolerance:
+            errors.append(f"{prefix}: observed cut exceeds the published optimum; reference/objective mapping is inconsistent")
+        else:
+            reached_rows = np.flatnonzero(best >= float(target) - tolerance)
+            if len(reached_rows) == 0 or int(reached_rows[0]) != len(best) - 1:
+                errors.append(f"{prefix}: trajectory continued after first reaching its published optimum")
+        if receipt.get("certified_optimum_claimed") is not False:
+            errors.append(f"{prefix}: published reference hit was incorrectly labelled as a mathematical certificate")
     elif stop_reason == "iteration_limit":
         if int(receipt.get("iterations", receipt.get("rounds", 0))) < int(policy.get("max_iterations", policy.get("max_rounds", 0))):
             errors.append(f"{prefix}: iteration-limit stop occurred before its declared maximum")
@@ -501,6 +516,18 @@ def verify_graph(graph_root, record, expected_seeds, seed_ids, replay_seed_ids=N
         graph_meta = json.loads((root / "graph.json").read_text(encoding="utf-8"))
         if graph_meta.get("raw_graph_sha256") != raw_sha:
             errors.append("raw graph hash differs from graph metadata")
+        for key in (
+            "reference_cut", "reference_status", "reference_basis", "reference_source_url",
+            "reference_table", "reference_registry_path", "reference_registry_sha256",
+            "stop_on_reference_optimum", "reference_tolerance",
+        ):
+            expected_value = record.get(key)
+            actual_value = graph_meta.get(key)
+            if key in ("reference_cut", "reference_tolerance") and expected_value is not None:
+                if actual_value is None or not np.isclose(float(actual_value), float(expected_value), rtol=0, atol=1e-12):
+                    errors.append(f"graph reference metadata field {key} differs from the frozen dataset registry")
+            elif actual_value != expected_value:
+                errors.append(f"graph reference metadata field {key} differs from the frozen dataset registry")
 
         eva_state = json.loads((root / "eva_summary.json").read_text(encoding="utf-8"))
         if eva_state.get("stop_reason") != "converged":
@@ -599,6 +626,32 @@ def verify_graph(graph_root, record, expected_seeds, seed_ids, replay_seed_ids=N
                         errors.append(f"{prefix}: certified-optimum stop lacks an audited certificate")
                     if receipt.get("best_cut", -np.inf) < float(graph_meta.get("certified_optimum", np.inf)) - float(receipt.get("stopping_policy", {}).get("optimality_tolerance", 0.0)):
                         errors.append(f"{prefix}: certified-optimum stop did not reach the certified target")
+                target_enabled = bool(record.get("stop_on_reference_optimum", False))
+                target = record.get("reference_cut") if target_enabled else None
+                target_tolerance = float(record.get("reference_tolerance", 1e-6))
+                if bool(receipt.get("stop_on_reference_optimum", False)) != target_enabled:
+                    errors.append(f"{prefix}: receipt reference-stop policy differs from the dataset registry")
+                if target_enabled:
+                    if record.get("reference_status") != "published_optimum":
+                        errors.append(f"{prefix}: reference-stop target is not classified as a published optimum")
+                    if receipt.get("reference_target") is None or not np.isclose(float(receipt["reference_target"]), float(target), rtol=0, atol=1e-12):
+                        errors.append(f"{prefix}: receipt reference target differs from the pinned optimum")
+                    if receipt.get("reference_status") != "published_optimum":
+                        errors.append(f"{prefix}: receipt does not preserve published-optimum status")
+                    if receipt.get("reference_registry_sha256") != record.get("reference_registry_sha256"):
+                        errors.append(f"{prefix}: receipt reference-registry checksum differs")
+                    best_cut = float(receipt.get("best_cut", -np.inf))
+                    if best_cut > float(target) + target_tolerance:
+                        errors.append(f"{prefix}: observed cut exceeds the published optimum; reference/objective mapping is inconsistent")
+                    reached = best_cut >= float(target) - target_tolerance
+                    if reached and receipt.get("stop_reason") != "published_optimum_reached":
+                        errors.append(f"{prefix}: trajectory failed to stop immediately after reaching the published optimum")
+                    if receipt.get("stop_reason") == "published_optimum_reached" and not reached:
+                        errors.append(f"{prefix}: published-optimum stop reason is recorded without reaching the target")
+                    if receipt.get("certified_optimum_claimed") is not False:
+                        errors.append(f"{prefix}: published reference value is incorrectly labelled as a certificate")
+                elif receipt.get("reference_target") is not None or receipt.get("stop_on_reference_optimum"):
+                    errors.append(f"{prefix}: non-BiqMac reference was incorrectly enabled as a stopping target")
                 if sha256(trajectory_path) != receipt.get("trajectory_sha256"):
                     errors.append(f"{prefix}: trajectory checksum mismatch")
                 if receipt.get("factor_sha256") != factor_ref["sha256"]:
@@ -734,7 +787,7 @@ def verify_campaign(run_dir, replay_seed_ids=None):
     required_campaign_files = (
         "protocol.yaml", "dataset_manifest.json", "hardware.json", "hardware_final.json",
         "environment.json", "environment-lock.txt", "execution.json", "resource_usage.json",
-        "events.jsonl", "events.jsonl.sha256",
+        "events.jsonl", "events.jsonl.sha256", "reference_registry.csv",
     )
     for required_name in required_campaign_files:
         if not (root / required_name).is_file():
@@ -768,6 +821,13 @@ def verify_campaign(run_dir, replay_seed_ids=None):
             current_registry = Path(__file__).resolve().parents[3] / dataset_manifest.get("registry_path", "")
             if current_registry.exists() and sha256(current_registry) != dataset_manifest.get("registry_sha256"):
                 errors.append("current dataset registry differs from the frozen registry snapshot")
+        reference_snapshot = dataset_manifest.get("reference_registry_snapshot")
+        reference_file = root / reference_snapshot if reference_snapshot else None
+        if reference_file is None or not reference_file.is_file() or sha256(reference_file) != dataset_manifest.get("reference_registry_sha256"):
+            errors.append("frozen benchmark reference-registry snapshot is missing or its checksum differs")
+        current_reference = Path(__file__).resolve().parents[3] / dataset_manifest.get("reference_registry_path", "")
+        if not current_reference.is_file() or sha256(current_reference) != dataset_manifest.get("reference_registry_sha256"):
+            errors.append("current benchmark reference registry differs from the frozen snapshot")
     seed_ids = manifest["config"].get("seed_ids", [])
     if (not seed_ids or len(seed_ids) != len(set(seed_ids))
             or any(isinstance(seed, bool) or not isinstance(seed, int) or seed < 0 or seed > 30 for seed in seed_ids)):
@@ -816,6 +876,21 @@ def verify_campaign(run_dir, replay_seed_ids=None):
                 actual_rounding = dict(graph_identity.get("rounding", {}))
                 if actual_rounding.get("certified_optimum") is not None:
                     base_rounding["certified_optimum"] = actual_rounding["certified_optimum"]
+                record = item["record"]
+                target_enabled = bool(record.get("stop_on_reference_optimum", False))
+                expected_target_fields = {
+                    "reference_target": float(record["reference_cut"]) if target_enabled else None,
+                    "stop_on_reference_target": target_enabled,
+                    "reference_target_tolerance": float(record.get("reference_tolerance", 1e-6)),
+                    "reference_target_status": record.get("reference_status") if target_enabled else None,
+                    "reference_target_source": record.get("reference_basis") if target_enabled else None,
+                    "reference_target_source_url": record.get("reference_source_url") if target_enabled else None,
+                    "reference_target_registry_sha256": record.get("reference_registry_sha256") if target_enabled else None,
+                }
+                for key, expected_value in expected_target_fields.items():
+                    if actual_rounding.get(key) != expected_value:
+                        errors.append(f"{item['name']}: graph rounding reference field {key} differs from its frozen registry row")
+                    base_rounding[key] = expected_value
                 if actual_rounding != base_rounding:
                     errors.append(f"{item['name']}: rounding configuration differs from campaign manifest")
             results[item["name"]] = verify_graph(

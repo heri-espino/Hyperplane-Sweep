@@ -1,0 +1,248 @@
+name: BiqMac PCAG103A-13 pilot
+# Explicit retry: verify Conda DLL loading and physical CUDA initialization before any benchmark work.
+# Gated launch: only a commit containing [run-biqmac-pilot] starts the jobs.
+
+# On this feature branch, a push launches the pilot only when the commit
+# message explicitly contains [run-biqmac-pilot]. Ordinary workflow edits
+# validate the workflow but skip both jobs. workflow_dispatch becomes available
+# after this workflow is present on the repository's default branch.
+on:
+  push:
+    branches:
+      - feature/biqmac-published-optimum-stopping
+    paths:
+      - .github/workflows/biqmac-pcag103a13-pilot.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: biqmac-pcag103a13-pilot
+  cancel-in-progress: false
+
+jobs:
+  cpu-validation:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-biqmac-pilot]') }}
+    name: CPU regression preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -e '.[test]'
+      - name: Run complete regression suite
+        run: python -m pytest -q
+        env:
+          NUMBA_NUM_THREADS: '2'
+          OPENBLAS_NUM_THREADS: '1'
+      - name: Compile source tree
+        run: python -m compileall -q src
+
+  pcag103a13-pilot:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-biqmac-pilot]') }}
+    name: One-graph BiqMac pilot on PCAG103A-13
+    needs: cpu-validation
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 60
+    env:
+      NUMBA_NUM_THREADS: '32'
+      OPENBLAS_NUM_THREADS: '1'
+      CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Locate existing user Conda installation and environment
+        id: conda
+        shell: powershell
+        run: |
+          $condaBat = (& cmd.exe /d /v:on /c 'call scripts\find-conda.bat && echo !HYPERPLANE_SWEEP_CONDA_BAT!') | Select-Object -Last 1
+          $condaBat = "$condaBat".Trim()
+          if (-not $condaBat -or -not (Test-Path $condaBat)) {
+            throw "Conda was not found for the Actions runner account. No administrator or system installation will be attempted."
+          }
+          $envListOutput = & $condaBat env list --json
+          if ($LASTEXITCODE -ne 0) { throw "Unable to query the runner account's Conda environments." }
+          $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
+          $envPrefix = $envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" } | Select-Object -First 1
+          if (-not $envPrefix) {
+            throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it with install.bat under this account, then retry."
+          }
+          $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_BAT=$condaBat$([Environment]::NewLine)", $utf8NoBom)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_PREFIX=$envPrefix$([Environment]::NewLine)", $utf8NoBom)
+          Write-Host "Using existing Conda environment: $envPrefix"
+
+      - name: Prepare the existing Conda environment with CUDA 13.2
+        shell: powershell
+        run: |
+          & .\scripts\prepare_pcag103a13_conda.ps1 -CondaBat "$env:HYPERPLANE_SWEEP_CONDA_BAT" -EnvironmentPrefix "$env:HYPERPLANE_SWEEP_CONDA_PREFIX"
+          if (-not $?) { throw "PCAG103A-13 Conda environment preparation failed." }
+
+      - name: Verify Conda interpreter and project dependencies
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import sys, numpy, scipy, numba, pytest, matplotlib; print('executable=' + sys.executable); print('prefix=' + sys.prefix); print('numpy=' + numpy.__version__); print('scipy=' + scipy.__version__); print('numba=' + numba.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "The existing Conda environment failed its dependency check." }
+
+      - name: Confirm exact PCAG103A-13 host and 32 CPU workers
+        shell: powershell
+        run: |
+          $machine = $env:COMPUTERNAME
+          Write-Host "Runner machine: $machine"
+          if ($machine -notmatch '(?i)^PCAG103A-13$') {
+            throw "Refusing to run: expected PCAG103A-13, got $machine"
+          }
+          $affinity = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import psutil; print(len(psutil.Process().cpu_affinity()))"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect CPU affinity from the Conda environment." }
+          if ([int]$affinity -lt 32) {
+            throw "The protocol requires 32 logical CPUs; this runner process has access to only $affinity. Refusing to silently reduce --threads."
+          }
+          Write-Host "Verified logical CPU affinity: $affinity"
+
+      - name: Diagnose NVIDIA driver and CUDA runtime visibility
+        shell: powershell
+        run: |
+          $smiPath = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not $smiPath) {
+            $candidate = Join-Path $env:ProgramFiles "NVIDIA Corporation\NVSMI\nvidia-smi.exe"
+            if (Test-Path $candidate) { $smiPath = $candidate }
+          }
+          if (-not $smiPath) {
+            $candidate = Join-Path $env:SystemRoot "System32\nvidia-smi.exe"
+            if (Test-Path $candidate) { $smiPath = $candidate }
+          }
+          if ($smiPath) {
+            Write-Host "nvidia-smi path: $smiPath"
+            & $smiPath --query-gpu=name,driver_version,memory.total --format=csv,noheader
+            if ($LASTEXITCODE -ne 0) { Write-Warning "nvidia-smi could not query the installed GPU/driver." }
+          } else {
+            Write-Warning "nvidia-smi was not found in PATH or standard Windows locations; driver presence is not yet confirmed."
+          }
+          Write-Host "CUDA_PATH=$env:CUDA_PATH"
+          $cudaRoot = Join-Path $env:ProgramFiles "NVIDIA GPU Computing Toolkit\CUDA"
+          if (Test-Path $cudaRoot) {
+            Get-ChildItem -Path $cudaRoot -Filter "cudart64_*.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          } else {
+            Write-Host "No system CUDA Toolkit directory found at $cudaRoot"
+          }
+          $envCudaBin = Join-Path $env:HYPERPLANE_SWEEP_CONDA_PREFIX "Library\bin"
+          if (Test-Path $envCudaBin) {
+            Get-ChildItem -Path $envCudaBin -Filter "cudart64_*.dll" -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import ctypes.util, os; print('python_cudart_lookup=' + str(ctypes.util.find_library('cudart'))); print('cuda_path=' + str(os.environ.get('CUDA_PATH')))"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect CUDA runtime visibility from the Conda environment." }
+
+      - name: Test Windows Conda CUDA DLL resolution
+        shell: powershell
+        run: |
+          $probe = @'
+          import ctypes
+          import os
+          import sys
+
+          dll_dir = os.path.join(sys.prefix, "Library", "bin")
+          print("CONDA_PREFIX=" + str(os.environ.get("CONDA_PREFIX")))
+          print("sys.prefix=" + sys.prefix)
+          print("CONDA_DLL_SEARCH_MODIFICATION_ENABLE=" + str(os.environ.get("CONDA_DLL_SEARCH_MODIFICATION_ENABLE")))
+          print("DLL_DIR=" + dll_dir)
+          cudart = os.path.join(dll_dir, "cudart64_13.dll")
+          print("cudart_exists=" + str(os.path.isfile(cudart)))
+          dll_handle = os.add_dll_directory(dll_dir)
+          ctypes.WinDLL(cudart)
+          print("cudart64_13.dll loaded")
+          from cuda.bindings import runtime
+          print("cuda.bindings.runtime imported")
+          from numba import cuda
+          print("numba.cuda imported; available=" + str(cuda.is_available()))
+          '@
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $probe
+          if ($LASTEXITCODE -ne 0) { throw "Windows could not load the CUDA runtime/bindings from the existing Conda environment." }
+
+      - name: Require physical NVIDIA CUDA from the Conda environment
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "from hyperplane_sweep.eva.backend_selection import require_physical_cuda; print(require_physical_cuda())"
+          if ($LASTEXITCODE -ne 0) { throw "Physical NVIDIA CUDA preflight failed; no graph execution is permitted." }
+
+      - name: Capture runner hardware
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep hardware --output "$env:RUNNER_TEMP\pcag-hardware.json"
+          if ($LASTEXITCODE -ne 0) { throw "Hardware inventory failed." }
+
+      - name: Fetch and audit the official BiqMac archive
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep fetch --benchmark biqmac
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac archive fetch failed." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep list --benchmark biqmac
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac archive/reference registry audit failed." }
+
+      - name: Refresh and commit source provenance
+        shell: powershell
+        run: |
+          $branch = "feature/biqmac-published-optimum-stopping"
+          $refspec = "refs/heads/" + $branch + ":refs/remotes/origin/" + $branch
+          git fetch origin $refspec
+          $remoteHead = (git rev-parse "refs/remotes/origin/$branch").Trim()
+          if ($remoteHead -ne $env:GITHUB_SHA) {
+            throw "The feature branch advanced during preflight. Refusing to publish from a stale source commit."
+          }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/update_sha256_manifest.py
+          if ($LASTEXITCODE -ne 0) { throw "Could not refresh the SHA-256 manifest in the Conda environment." }
+          git add provenance/SHA256SUMS
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh provenance checksums for PCAG BiqMac pilot"
+            git push origin "HEAD:refs/heads/$branch"
+            if ($LASTEXITCODE -ne 0) { throw "Could not publish the refreshed provenance manifest." }
+          }
+
+      - name: Inspect the exact one-graph, one-seed worker plan
+        shell: powershell
+        run: |
+          $planText = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads 32 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --dry-run
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac worker dry-run failed." }
+          $plan = [string]::Join([Environment]::NewLine, $planText) | ConvertFrom-Json
+          if ($plan.assigned_graphs.Count -ne 1 -or $plan.assigned_graphs[0] -ne "g05_60.0") {
+            throw "Unexpected graph assignment in worker dry-run"
+          }
+          if ($plan.seed_ids.Count -ne 1 -or $plan.seed_ids[0] -ne 0) {
+            throw "Unexpected seed assignment in worker dry-run"
+          }
+          if ($plan.methods.Count -ne 6) {
+            throw "Expected exactly six rounding methods"
+          }
+
+      - name: Execute and publish the BiqMac pilot
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark biqmac --graphs g05_60.0 --campaign-id experiment001 --worker-id pcag103a-13 --worker-index 0 --worker-count 1 --max-graphs 1 --seed-ids 0 --threads 32 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --fetch-missing --biqmac-max-seconds 300 --local-root runs
+          if ($LASTEXITCODE -ne 0) { throw "BiqMac worker execution/publication failed." }
+
+      - name: Verify the graph bundle from GitHub
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep remote-status --benchmark biqmac --campaign-id experiment001 --graphs g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping
+          if ($LASTEXITCODE -ne 0) { throw "Remote campaign status check failed." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep verify-published --benchmark biqmac --campaign-id experiment001 --graph g05_60.0 --branch feature/biqmac-published-optimum-stopping --base-branch feature/biqmac-published-optimum-stopping --local-root verification-runs/biqmac-experiment001
+          if ($LASTEXITCODE -ne 0) { throw "Independent verification of the published graph bundle failed." }
+
+      - name: Upload local runner evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcag103a-13-biqmac-experiment001
+          path: |
+            runs/biqmac/experiment001/pcag103a-13/**
+            ${{ runner.temp }}\pcag-hardware.json
+          if-no-files-found: warn

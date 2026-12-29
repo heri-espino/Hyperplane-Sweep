@@ -2,7 +2,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from hyperplane_sweep.benchmarks.registry import GraphRecord
+from hyperplane_sweep.benchmarks.registry import GraphRecord, ROOT
 import hyperplane_sweep.execution.worker as worker
 import hyperplane_sweep.execution.campaign as campaign
 from hyperplane_sweep.benchmarks.persistence import sha256
@@ -35,7 +35,11 @@ def make_remote(tmp_path):
 def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_path, monkeypatch):
     graph_file = tmp_path / "tiny.txt"
     graph_file.write_text("6 6\n1 4 1\n1 5 1\n2 5 1\n2 6 1\n3 4 1\n3 6 1\n", encoding="ascii")
-    record = GraphRecord("gset", 1, 1, "tiny", str(graph_file), "gset", raw_sha256=sha256(graph_file))
+    record = GraphRecord(
+        "gset", 1, 1, "tiny", str(graph_file), "gset", raw_sha256=sha256(graph_file),
+        reference_registry_path="data/benchmarks/references/gset-reference-values.csv",
+        reference_registry_sha256=sha256(ROOT / "data/benchmarks/references/gset-reference-values.csv"),
+    )
     repo = make_remote(tmp_path)
     monkeypatch.setattr(worker, "ROOT", repo)
     monkeypatch.setattr(worker, "resolve_graphs", lambda benchmark, graphs: [record])
@@ -66,9 +70,9 @@ def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_
         storage="resident", local_root=tmp_path / "runs", remote="origin",
         branch="main", base_branch="main", fetch_missing=False, dry_run=False,
         eva_checkpoint_seconds=30.0, rounding_checkpoint_rounds=1,
-        rounding_checkpoint_seconds=1.0, rounding_max_seconds=1000.0,
-        patience_iterations=None, patience_seconds=None, biqmac_max_seconds=2.0,
-        monitor_interval_seconds=1.0, allow_non_github_remote=True,
+        rounding_checkpoint_seconds=0.01, rounding_max_seconds=0.1,
+        patience_iterations=1, patience_seconds=0.001, biqmac_max_seconds=2.0,
+        monitor_interval_seconds=0.01, allow_non_github_remote=True,
     )
     first = worker.run_worker(args)
     assert first["published_this_invocation"]
@@ -102,4 +106,4 @@ def test_worker_cuda_gate_fails_before_resolving_or_fetching_graphs(monkeypatch)
         raise RuntimeError("physical NVIDIA CUDA GPU required")
     monkeypatch.setattr(worker, "require_physical_cuda", fail_cuda)
     with pytest.raises(RuntimeError, match="physical NVIDIA CUDA GPU required"):
-        worker.run_worker(SimpleNamespace(campaign_id="experiment001", dry_run=False))
+        worker.run_worker(SimpleNamespace(campaign_id="experiment001", dry_run=False, threads=1))

@@ -2,7 +2,7 @@
 
 ## Repository-first workflow
 
-Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
+Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v6 and its reference-target policy; do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
 
 ## Canonical scientific protocol
 
@@ -10,7 +10,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - One EVA factor is solved per graph and shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
 - G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. Never silently change rank or precision.
 - All six methods share each seed's initial normal and partition. Proposal/fallback RNG streams are method-specific and keyed by stable integer codes; do not use Python `hash()`.
-- G-Set/SNAP use the protocol's equal active wall-clock budget per trajectory. BiqMac uses ten elapsed-time stagnation windows plus a safety cap. Do not compare method-specific round counts as equal compute.
+- G-Set/SNAP use 1,000-second maximums with the combined 10-iteration AND 60-second stagnation policy; their reference CSVs do not trigger early stopping. BiqMac uses its 178-entry official published-optimum registry: stop only the individual method/seed when its incumbent reaches the target within the row tolerance, otherwise stop at 300 seconds. A published reference hit is not an independently audited certificate.
 - EVA convergence requires the objective-window, maximum angular update, unit-norm and stationarity criteria in the README/protocol. A sweep limit is not convergence.
 
 ## Mandatory production GPU policy
@@ -20,6 +20,14 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - Production EVA backend is CUDA only. The CPU implementation remains available for isolated unit tests and low-level development only; the CLI does not expose a CPU production mode.
 - CPU is used for parallel rounding, graph loading, objective/score auditing, statistics and independent verification. Do not claim concurrent CPU/GPU EVA updates.
 - The experimental hybrid EVA implementation is not part of this repository's production architecture and must not be reintroduced without explicit review and physical validation.
+
+## Windows self-hosted runner environment
+
+- All Windows self-hosted runner jobs, including PCAG103A-13, must use the existing user-owned Conda environment named `hyperplane-sweep`, defined by `environment.yml`.
+- Locate Conda with `scripts/find-conda.bat` and verify that the named environment exists for the same Windows account under which the Actions runner service is running. The current PCAG103A-13 runner provides Windows PowerShell 5.1 but not PowerShell Core; use GitHub Actions `shell: powershell`, not `shell: pwsh`.
+- Invoke every Python and project CLI command through `conda run --no-capture-output --prefix <existing-environment-prefix>`. Do not use `actions/setup-python`, system Python, system-wide pip, global package installs, `winget`, or administrative changes on a self-hosted Windows runner. GitHub-hosted Linux validation jobs may use `actions/setup-python`.
+- If the existing environment needs alignment, use `conda env update --prefix <existing-environment-prefix> --file environment.yml`; this updates only that user-owned environment. PCAG103A-13 additionally uses `environment.pcag103a13.yml` and `scripts/prepare_pcag103a13_conda.ps1` to install Conda-managed `numba-cuda=0.30.4` and `cuda-version=13.2` in the same existing environment. CUDA runtime/toolkit libraries may be installed inside that environment, but the NVIDIA display/compute driver is system-level and cannot be installed by Conda. Verify the driver before attempting CUDA initialization. If Conda or the environment is unavailable, fail closed and ask the owner to provision it with `install.bat` under the runner account. Never install Conda, replace the NVIDIA driver, or create a replacement environment from the workflow.
+- Set `NUMBA_NUM_THREADS=32`, `OPENBLAS_NUM_THREADS=1`, and `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1` before Python starts on Windows Conda runners. Verify at least 32 logical CPUs are available to the runner process; otherwise abort rather than silently changing the protocol thread count.
 
 ## Six-VM execution and durable results
 

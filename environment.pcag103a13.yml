@@ -1,0 +1,9 @@
+name: hyperplane-sweep
+channels: [conda-forge, nodefaults]
+dependencies:
+  - python=3.12
+  - pip
+  - numba-cuda=0.30.4
+  - cuda-version=13.2
+  - pip:
+    - -e .[test,analysis]

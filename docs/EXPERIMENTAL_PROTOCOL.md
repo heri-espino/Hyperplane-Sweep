@@ -1,4 +1,4 @@
-# Experimental protocol — version 5
+# Experimental protocol — version 6
 
 `configs/protocol.yaml` is the sole active protocol in this package. The canonical rounding seed IDs are exactly **0, 1, ..., 30**. The default cohort contains all 31 IDs. The master seed (`2026`) is a separate root for deterministic stream derivation; it does not change the visible seed IDs.
 
@@ -6,7 +6,7 @@
 
 For each selected graph, the runner:
 
-1. Loads the original source file and validates its raw checksum, parser metadata, graph dimensions and canonical weighted CSR representation.
+1. Loads the original source file and validates its raw checksum, parser metadata, graph dimensions and canonical weighted CSR representation; loads and SHA-256 pins the benchmark-specific reference registry.
 2. Captures hardware, software, thread-pool, storage and Git/source provenance before computation.
 3. Solves exactly one EVA factor using the benchmark-specific rank and explicitly selected backend.
 4. Requires the complete EVA convergence test and independent factor audit to pass before rounding begins.
@@ -111,11 +111,13 @@ t-t_{\mathrm{last\ improvement}}\geq60\text{ seconds}.
 
 Native BiqMac Max-Cut:
 
+- The official Biq Mac Library reference registry contains 178 published optimum values, mapped by exact archive filename to Tables 6–10 of the 2007 library.
 - Maximum active wall-clock time: 300 seconds per method/seed.
-- Stop immediately if an explicitly audited certified optimum is reached.
-- KMeansNM also stops at a fixed point.
-- No stagnation-based early stopping is applied to the other methods.
-- A best-known feasible reference is not a certified optimum.
+- After initialization and after every completed native iteration, compare the incumbent cut with that graph's published optimum using the row-specific absolute tolerance (default 1e-6).
+- If the target is reached, stop only that method/seed trajectory immediately, save its receipt and final partition, and continue with the next seed/method. A GW hit must not stop HS, CHS, KMeansNM, PHS32 or PHS96.
+- If the target is not reached, stop at 300 seconds. KMeansNM may stop earlier at a fixed point.
+- Record the stop reason as published_optimum_reached. This is a hit on a published benchmark target, not an independently generated mathematical certificate.
+- If the computed cut exceeds the published value by more than tolerance, fail the trajectory as a graph/reference/objective-convention mismatch. Do not silently treat an exceeded target as a successful hit.
 
 All policies are checked at completed iteration boundaries. The last completed iteration may cause a small time-cap overshoot; it is recorded rather than hidden. The incumbent changes only when a cut improves by more than `1e-8`.
 
@@ -141,4 +143,4 @@ A resume requires the exact run directory and matching protocol, source, graph, 
 
 ## 8. References and inference
 
-Reference cuts are descriptive best-known values unless a separate certificate is supplied and audited. Never classify a best-known feasible solution as a certified optimum. The graph is the statistical unit; repeated seeds are paired within graph and are not independent graph observations. Inferential analysis requires a complete, verified cohort and a predeclared endpoint/family, including Holm adjustment where specified.
+Reference values retain their source classification. G-Set values are descriptive reported feasible/best-known values; SNAP values are EVA-derived Table 3 baselines; neither is a stopping target. BiqMac published optimum values are per-method/seed stopping targets, but a hit is recorded as published_optimum_reached and never described as an independently audited certificate. The graph is the statistical unit; repeated seeds are paired within graph and are not independent graph observations. Inferential analysis requires a complete, verified cohort and a predeclared endpoint/family, including Holm adjustment where specified.
