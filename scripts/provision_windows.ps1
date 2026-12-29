@@ -56,6 +56,10 @@ if ($unique.Count -eq 1) {
     if ($LASTEXITCODE -ne 0) { throw "Conda environment creation failed." }
 }
 $env:HYPERPLANE_SWEEP_CONDA_BAT = $conda
+# Git must work inside the same non-admin environment as the publisher.
+$gitVersion = & $conda run --no-capture-output --prefix $prefix git --version
+if ($LASTEXITCODE -ne 0 -or -not ($gitVersion -match '^git version ')) { throw "Git unavailable inside project Conda environment." }
+$gitVersion | Tee-Object -FilePath (Join-Path $EvidenceDir "git-version.txt")
 & $conda list --explicit --prefix $prefix | Set-Content -Encoding UTF8 (Join-Path $EvidenceDir "conda-explicit.txt")
 if ($LASTEXITCODE -ne 0) { throw "Conda lock export failed." }
 & $conda run --no-capture-output --prefix $prefix python -m pip freeze | Set-Content -Encoding UTF8 (Join-Path $EvidenceDir "pip-freeze.txt")

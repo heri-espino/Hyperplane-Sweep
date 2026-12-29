@@ -30,7 +30,7 @@ jobs:
         run: |
           python - <<'PY'
           import json, os, re
-          allowed = ["02", "03", "08", "15", "21", "22", "23"]
+          allowed = ["02", "03", "08", "15", "18", "19", "20", "21", "22", "23"]
           request = os.environ["REQUESTED"].strip()
           labels = allowed if request == "all" else request.split(",")
           labels = [x.strip() for x in labels]

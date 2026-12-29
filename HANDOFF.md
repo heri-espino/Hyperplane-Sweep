@@ -14,4 +14,6 @@ Owner authorized centralized Windows environment installation independent of exp
 
 ## Active VM pool
 
-Owner retired PCAG103A-13. The seven confirmed alternatives (02, 03, 08, 15, 21, 22, 23) passed provisioning and physical CUDA kernel validation in run 52468161551. The installer on main accepts explicit additional two-digit runner labels; three additional runners have been announced but not identified. Do not schedule label 13. Do not treat the successful smoke test as authorization for the definitive scientific campaign.
+Owner retired PCAG103A-13. The seven confirmed alternatives (02, 03, 08, 15, 21, 22, 23) passed provisioning and physical CUDA kernel validation in run 52468161551. The installer on main accepts explicit additional two-digit runner labels; the three additional runners are 18, 19 and 20. All ten are now the default provisioning pool, excluding 13. Do not schedule label 13. Do not treat the successful smoke test as authorization for the definitive scientific campaign.
+
+VM 02 pilot 52471699886 passed physical CUDA, but stopped before EVA at the missing Git executable. Conda-managed Git is now installed and checked by the provisioning workflow. No scientific result was produced in that run.
