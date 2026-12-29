@@ -71,7 +71,7 @@ def test_all_methods():
 
 def test_rounding_protocol_defaults():
     cfg = RoundingConfig()
-    assert cfg.regime == "combined_patience"
+    assert cfg.regime == "patience"
     assert cfg.iteration_patience == 10
     assert cfg.patience_seconds == 60.0
     assert cfg.wall_seconds == 1000.0

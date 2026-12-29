@@ -4,10 +4,11 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class RoundingConfig:
-    # G-Set/SNAP: both iteration and elapsed-time stagnation thresholds must
-    # be met, or the hard wall-clock cap applies.
-    regime: str = "combined_patience"
+    # G-Set/SNAP protocol v7: stop after the configured number of
+    # consecutive non-improving native iterations; wall time is telemetry only.
+    regime: str = "patience"
     iteration_patience: int = 10
+    gw_patience_enabled: bool = True  # False in the G-Set v9 protocol
     patience_seconds: float = 60.0
     max_rounds: int = 500000
     direction_budget: int = 100000000

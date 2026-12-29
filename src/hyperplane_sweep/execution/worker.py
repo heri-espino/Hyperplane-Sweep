@@ -7,6 +7,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,11 +17,17 @@ from ..benchmarks.registry import ROOT, resolve_graphs
 from ..benchmarks.persistence import atomic_json, sha256
 from ..benchmarks.identity import source_fingerprint
 from ..rounding import METHODS
+from ..provenance import collect_hardware, collect_environment
+from numba import set_num_threads
 from ..eva.backend_selection import require_physical_cuda
-from .campaign import run_campaign, CampaignLock, _build_configs, _protocol_document, _validate_cpu_workers
+from .campaign import (
+    run_campaign, CampaignLock, _build_configs, _protocol_document,
+    _validate_cpu_workers, _stable_hardware_fingerprint,
+    _stable_environment_fingerprint, ROOT as CAMPAIGN_ROOT,
+)
 from .publishing import (
     GitHubPublisher, assign_static_shard, graph_result_path, graph_slug,
-    build_graph_bundle, make_graph_identity,
+    build_graph_bundle, make_graph_identity, gset_integration_paths,
 )
 
 
@@ -97,11 +104,25 @@ def _git_remote_identity(repository_root, remote_name):
     return url.rstrip("/").removesuffix(".git")
 
 
-def _campaign_document(args, records, protocol, protocol_raw, seed_ids):
+def _campaign_document(args, records, protocol, protocol_raw, seed_ids, *, capture_runtime=True):
     eva_config, rounding_config = _build_configs(args.benchmark, args, protocol)
     source_sha = source_fingerprint()
     git_state = _git_source_state(ROOT)
     registry = _registry_identity(args.benchmark)
+    hardware_fingerprint = None
+    environment_fingerprint = None
+    conda_explicit_lock_sha256 = None
+    if capture_runtime:
+        set_num_threads(int(args.threads))
+        hardware = collect_hardware()
+        environment = collect_environment(CAMPAIGN_ROOT, source_sha)
+        if sys.platform == "win32" and not environment.get("conda_explicit_lock_sha256"):
+            raise RuntimeError(
+                "Windows production workers require an explicit Conda package lock from the existing user-owned environment."
+            )
+        hardware_fingerprint = _stable_hardware_fingerprint(hardware)
+        environment_fingerprint = _stable_environment_fingerprint(environment)
+        conda_explicit_lock_sha256 = environment.get("conda_explicit_lock_sha256")
     payload = {
         "schema_version": 1,
         "campaign_id": args.campaign_id,
@@ -111,6 +132,9 @@ def _campaign_document(args, records, protocol, protocol_raw, seed_ids):
         "source_fingerprint_sha256": source_sha,
         "source_commit_sha": git_state["commit"],
         "source_working_tree_clean": git_state["working_tree_clean"],
+        "hardware_fingerprint": hardware_fingerprint,
+        "environment_fingerprint": environment_fingerprint,
+        "conda_explicit_lock_sha256": conda_explicit_lock_sha256,
         "dataset_registry": registry,
         "selected_graphs": [_stable_record(record) for record in records],
         "seed_ids": seed_ids,
@@ -131,7 +155,7 @@ def _campaign_document(args, records, protocol, protocol_raw, seed_ids):
             "cuda_simulator": "forbidden_in_production",
             "cpu_role": "parallel rounding, graph loading, objective/score auditing and independent verification",
         },
-        "storage_policy": "EVA factors and active checkpoints remain on worker-local storage; completed graph evidence is committed to GitHub",
+        "storage_policy": "Completed G-Set factor and terminal state retained in graph bundle; active checkpoints and non-G-Set factors remain worker-local",
         "worker_count": int(args.worker_count),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -189,6 +213,12 @@ def run_worker(args):
         raise ValueError("max_graphs must be positive")
 
     protocol, protocol_raw = _protocol_document()
+    required_worker_count = int(protocol["execution"]["worker_count_default"])
+    if int(args.worker_count) != required_worker_count:
+        raise ValueError(
+            f"This protocol requires exactly {required_worker_count} workers; "
+            f"received {args.worker_count}. A different worker count requires a new protocol."
+        )
     seed_ids = _seed_ids(args, protocol)
     if args.fetch_missing and args.benchmark == "biqmac" and not (ROOT / "data/cache/biqmac/manifest.json").exists():
         from .campaign import _fetch_benchmark
@@ -204,8 +234,29 @@ def run_worker(args):
     if not assigned:
         raise ValueError(f"Worker {args.worker_index}/{args.worker_count} has no graphs in the selected registry")
 
-    campaign_doc, campaign_identity = _campaign_document(args, records, protocol, protocol_raw, seed_ids)
-    campaign_path = Path("results") / args.benchmark / args.campaign_id / "campaign.json"
+    campaign_doc, campaign_identity = _campaign_document(
+        args, records, protocol, protocol_raw, seed_ids,
+        capture_runtime=not bool(args.dry_run),
+    )
+    integration_target = None
+    if getattr(args, "gset_integration", False):
+        expected = {"experiment004": ("hyperplane-sweep-protocol-v7", [0]),
+                    "experiment005": ("hyperplane-sweep-protocol-v8", list(range(31))),
+                    "experiment006": ("hyperplane-sweep-protocol-v9", list(range(31))),
+                    "experiment007": ("hyperplane-sweep-protocol-v10", list(range(31)))}
+        expected_protocol, expected_seeds = expected.get(args.campaign_id, (None, None))
+        if (len(records) != 1 or len(assigned) != 1 or seed_ids != expected_seeds
+                or protocol["protocol_id"] != expected_protocol
+                or args.worker_index != 0 or args.fetch_missing
+                or int(args.master_seed) != 2026 or int(args.threads) != 32):
+            raise ValueError("Descriptive G-Set trials require their frozen protocol, exact seeds, one bundled graph, index 0, master 2026 and 32 threads")
+        receipt_path, integration_target = gset_integration_paths(args.benchmark, args.campaign_id, assigned[0].name)
+        if args.campaign_id == "experiment007" and not args.dry_run:
+            from .full_campaign import validate_reference_runtime
+            validate_reference_runtime(campaign_doc)
+        campaign_path = Path(receipt_path)
+    else:
+        campaign_path = Path("results") / args.benchmark / args.campaign_id / "campaign.json"
     if not args.dry_run:
         if not campaign_doc.get("source_commit_sha"):
             raise RuntimeError("Distributed publication requires a Git clone with a recorded source commit; do not run workers from an extracted ZIP")
@@ -224,6 +275,8 @@ def run_worker(args):
             "rounding_workers": int(args.threads),
             "required_eva_backend": "cuda", "cpu_fallback": False,
             "expected_trajectories_per_graph": len(seed_ids) * len(METHODS),
+            "protocol_id": protocol["protocol_id"],
+            "rounding_config": campaign_doc["rounding_config"],
             "publication_branch": args.branch,
         }
 
@@ -258,7 +311,7 @@ def run_worker(args):
     published = []
     with CampaignLock(worker_root):
         for record in assigned:
-            target = graph_result_path(args.benchmark, args.campaign_id, record.graph_id, record.name)
+            target = integration_target or graph_result_path(args.benchmark, args.campaign_id, record.graph_id, record.name)
             remote_completion = publisher.get_graph_completion(target)
             if remote_completion is not None:
                 if remote_completion.get("campaign_identity_sha256") != campaign_identity:
@@ -294,6 +347,8 @@ def run_worker(args):
             state["attempts"].append(attempt)
             atomic_json(state_path, state)
             graph_args = _graph_campaign_args(args, record, local_run_dir, seed_ids, resume)
+            graph_args.expected_hardware_fingerprint = campaign_doc.get("hardware_fingerprint")
+            graph_args.expected_environment_fingerprint = campaign_doc.get("environment_fingerprint")
             result = run_campaign(graph_args)
             if result.get("status") != "complete" or result.get("verification") != "passed":
                 attempt.update({"finished_at_utc": _utc_now(), "status": "failed", "result": result})

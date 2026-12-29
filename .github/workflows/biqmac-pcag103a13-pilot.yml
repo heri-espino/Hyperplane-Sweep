@@ -1,4 +1,4 @@
-name: BiqMac PCAG103A-13 pilot
+name: BiqMac PCAG103A-13 pilot (disabled during GSet/SNAP campaign)
 # Explicit retry: verify Conda DLL loading and physical CUDA initialization before any benchmark work.
 # Gated launch: only a commit containing [run-biqmac-pilot] starts the jobs.
 
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   cpu-validation:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-biqmac-pilot]') }}
+    if: ${{ false }} # BiqMac is explicitly out of scope for the current campaign.
     name: CPU regression preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,7 +43,7 @@ jobs:
         run: python -m compileall -q src
 
   pcag103a13-pilot:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-biqmac-pilot]') }}
+    if: ${{ false }} # Re-enable only after explicit authorization and a separate protocol review.
     name: One-graph BiqMac pilot on PCAG103A-13
     needs: cpu-validation
     runs-on: [self-hosted, Windows, X64]

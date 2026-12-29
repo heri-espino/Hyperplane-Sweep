@@ -35,7 +35,7 @@ The test suite may run low-level CPU reference tests and CUDA simulator kernel t
 
 ## 3. Canonical scientific protocol
 
-`configs/protocol.yaml` is the only active protocol. The visible rounding seed IDs are exactly `0,1,2,...,30`; master seed 2026 is a separate PCG64 `SeedSequence` root. One EVA factor is solved per graph. G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. All six methods share each seed's initial normal and partition.
+`configs/protocol.yaml` is the only active protocol (protocol v7). The visible rounding seed IDs are exactly `0,1,2,...,30`; master seed 2026 is a separate PCG64 `SeedSequence` root. One EVA factor is solved per graph. G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. All six methods share each seed's initial normal and partition.
 
 A graph is processed as one unit: verify/load graph, solve and audit EVA, execute all six methods for every requested seed, independently verify the graph result, and publish one graph bundle. A failed/nonconverged EVA solve does not launch rounding.
 
@@ -58,35 +58,32 @@ There is no `--backend` or `--require-cuda` option. CUDA is mandatory by protoco
 
 ## 5. Freeze the distributed campaign
 
-Commit and tag the exact source/protocol before starting workers. Check out that tag on all six VMs and verify `git status --short` is empty. All VMs must use the same campaign ID, benchmark, graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository/branch and source commit. Only worker ID and worker index differ.
+Commit and tag the exact source/protocol before starting workers. Check out that tag on all eight VMs and verify `git status --short` is empty. All VMs must use the same campaign ID, benchmark, graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository/branch and source commit. Only worker ID and worker index differ.
 
 Configure GitHub write authentication using Git Credential Manager, GitHub CLI or SSH. Never put tokens in command-line URLs, YAML, source code or result bundles.
 
-## 6. Six-VM commands
+## 6. Eight-VM commands
 
-Worker indices are `0..5`. Assignment is deterministic round-robin in registry order. Example VM 01:
+Worker indices are `0..7`. Assignment is deterministic round-robin in registry order. Example VM 01:
 
 ```powershell
-hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
+hyperplane-sweep worker --benchmark gset --campaign-id experiment002 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --fetch-missing
+  --worker-count 8 --max-graphs 3 --fetch-missing
 ```
 
-The other five VMs use worker indices 1 through 5 and unique stable worker IDs. Keep every other campaign option identical. `--max-graphs 3` limits newly published graphs during this invocation; it does not alter the worker's static shard.
+The other seven VMs use worker indices 1 through 7 and unique stable worker IDs. Keep every other campaign option identical. `--max-graphs 3` limits newly published graphs during this invocation; it does not alter the worker's static shard.
 
-For SNAP or BiqMac, all six workers use the same campaign ID and options, changing only the benchmark and worker index:
+For SNAP or BiqMac, all eight workers use the same campaign ID and options, changing only the benchmark and worker index:
 
 ```powershell
 hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --fetch-missing
+  --worker-count 8 --max-graphs 3 --fetch-missing
 
-hyperplane-sweep worker --benchmark biqmac --campaign-id experiment001 `
-  --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --fetch-missing
 ```
 
-Choose a common CPU thread count supported by all six VMs, set `NUMBA_NUM_THREADS` to at least that value, and pass the same `--threads N` to all workers. Enable Windows Time/NTP on all workers and inspect `w32tm /query /status`. Process durations use monotonic clocks; graph calendar time spanning shutdowns uses UTC timestamps.
+Choose a common CPU thread count supported by all eight VMs, set `NUMBA_NUM_THREADS` to at least that value, and pass the same `--threads N` to all workers. Enable Windows Time/NTP on all workers and inspect `w32tm /query /status`. Process durations use monotonic clocks; graph calendar time spanning shutdowns uses UTC timestamps.
 
 ## 7. Shutdown, resume and full reset
 
@@ -100,9 +97,9 @@ A graph is durable only after its atomic commit has been pushed, fetched back an
 ## 8. Monitor and independently verify
 
 ```powershell
-hyperplane-sweep remote-status --benchmark gset --campaign-id experiment001 --graphs all
-hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1
-hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --recompute-eva
+hyperplane-sweep remote-status --benchmark gset --campaign-id experiment002 --graphs all
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1 --recompute-eva
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --replay
 ```
 

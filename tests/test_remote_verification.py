@@ -86,7 +86,7 @@ def test_published_bundle_can_be_independently_score_verified(tmp_path, monkeypa
         "methods": ["gw", "kmeans_nm", "hs", "chs", "phs32", "phs96"],
         "eva_config_requested": {}, "rounding_config": {},
         "rank_policy": {}, "backend_policy": {}, "storage_policy": "local factor",
-        "worker_count": 6,
+        "worker_count": 8,
     }
     campaign_identity = hashlib.sha256(json.dumps(campaign_payload, sort_keys=True,
                                                    separators=(",", ":"), allow_nan=False).encode()).hexdigest()
@@ -102,7 +102,7 @@ def test_published_bundle_can_be_independently_score_verified(tmp_path, monkeypa
     bundle = tmp_path / "bundle"
     completion = build_graph_bundle(
         local, graph_rel, bundle, campaign_id="experiment001", worker_id="vm-test",
-        worker_index=0, worker_count=6, verification=verification,
+        worker_index=0, worker_count=8, verification=verification,
         campaign_identity_sha256=campaign_identity,
         graph_identity_sha256=graph_identity,
     )

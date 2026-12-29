@@ -118,6 +118,7 @@ def list_graphs(benchmark, root=ROOT):
                 raw_sha256=fetched.get("raw_sha256"),
                 metadata={"collection":row["collection"],"matrix":row["matrix"],"eva_rank":int(row["eva_rank"]),
                           "canonical_graph_sha256":fetched.get("canonical_graph_sha256"),
+                          "archive_sha256":fetched.get("archive_sha256"),
                           "reference_rank":int(rank) if rank is not None else None,"reference_method":ref.get("reference_method")},
                 reference_basis=basis,reference_source_url=SNAP_REFERENCE_SOURCE,
                 reference_table="Applied Soft Computing Table 3",

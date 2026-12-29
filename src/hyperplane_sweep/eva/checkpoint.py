@@ -2,7 +2,7 @@
 from pathlib import Path
 import json, os
 import numpy as np
-from ..benchmarks.persistence import atomic_json,sha256
+from ..benchmarks.persistence import atomic_json,sha256,atomic_replace
 
 def save_checkpoint(folder,y,state):
     root=Path(folder);root.mkdir(parents=True,exist_ok=True)
@@ -12,8 +12,10 @@ def save_checkpoint(folder,y,state):
     mm=np.lib.format.open_memmap(temp,mode='w+',dtype=y.dtype,shape=y.shape)
     for i in range(0,len(y),4096): mm[i:i+4096]=y[i:i+4096]
     mm.flush(); del mm
-    with open(temp,'rb') as f: os.fsync(f.fileno())
-    os.replace(temp,dest)
+    # Windows _commit (os.fsync) requires a writable descriptor.
+    # The memmap is already flushed and closed; reopen without truncating.
+    with open(temp,'r+b') as f: os.fsync(f.fileno())
+    atomic_replace(temp,dest)
     atomic_json(receipt,{'slot':slot,'sha256':sha256(dest),'state':state})
 
 def load_checkpoint(folder,identity):

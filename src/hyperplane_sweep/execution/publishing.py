@@ -44,6 +44,23 @@ def graph_result_path(benchmark: str, campaign_id: str, graph_id: int, name: str
                          graph_slug(graph_id, name)).as_posix()
 
 
+def gset_integration_paths(benchmark, campaign_id, name):
+    """One approved integration experiment; graph-specific runtime receipts."""
+    if campaign_id == "experiment007":
+        if benchmark == "gset" and re.fullmatch(r"G(?:[1-9]|[1-5][0-9]|6[0-7]|70|72|77|81)", name):
+            pass
+        elif benchmark == "snap_dimacs10" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", name):
+            pass
+        else:
+            raise ValueError("Invalid full-cohort graph path")
+        root = f"experiments/{benchmark}/iterations1000-patience100-seeds31"
+    else:
+        if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005", "experiment006") or not re.fullmatch(r"G(?:[1-9]|10)", name):
+            raise ValueError("Descriptive layout is reserved for approved benchmark trials")
+        root = "experiments/gset" if campaign_id == "experiment004" else "experiments/gset/iterations1000-patience100-seeds31"
+    return f"{root}/_provenance/{name}.json", f"{root}/{name}"
+
+
 def assign_static_shard(records, worker_index: int, worker_count: int):
     """Assign registry-ordered records round-robin, with stable zero-based indices."""
     if worker_count < 1 or not 0 <= worker_index < worker_count:
@@ -333,6 +350,85 @@ class GitHubPublisher:
         result["remote_verification"] = self.verify_remote_graph(target, graph_identity_sha256)
         return result
 
+    def revise_graph_bundle(self, bundle_dir, target, receipt_path, campaign_doc,
+                            *, parent_commit, parent_tree, parent_receipt_blob):
+        """Explicit compare-and-swap update of one verified G-Set graph + receipt.
+
+        Ordinary publications remain immutable. Never replace a different parent,
+        force push, or update unrelated paths. Git history retains prior generations.
+        """
+        target, receipt_path = _safe_relative(target), _safe_relative(receipt_path)
+        expected_receipt, expected_target = gset_integration_paths(
+            "gset", campaign_doc.get("campaign_id", "experiment006"), PurePosixPath(target).name)
+        if (receipt_path, target) != (expected_receipt, expected_target):
+            raise PublicationError("Graph revision is restricted to approved G-Set trial paths")
+        bundle = Path(bundle_dir).resolve()
+        marker = json.loads((bundle / "COMPLETED.json").read_text(encoding="utf-8"))
+        if marker.get("campaign_id") not in ("experiment006", "experiment007") or marker.get("campaign_identity_sha256") != campaign_doc.get("campaign_identity_sha256"):
+            raise PublicationError("Revision campaign/graph identity mismatch")
+        if campaign_doc.get("extension", {}).get("parent_commit") != parent_commit:
+            raise PublicationError("Revision lacks its exact parent commit")
+        verify_artifact_manifest(bundle, marker)
+        self._check_local_blob_sizes(bundle)
+        if not re.fullmatch(r"[0-9a-f]{40,64}", parent_commit):
+            raise PublicationError("Revision requires a full parent commit hash")
+        if (self._git("rev-parse", f"{parent_commit}:{target}").stdout.decode().strip() != parent_tree
+                or self._git("rev-parse", f"{parent_commit}:{receipt_path}").stdout.decode().strip() != parent_receipt_blob):
+            raise PublicationError("Parent commit objects differ from the supplied revision baseline")
+        old_marker = self._read_remote_json(parent_commit, f"{target}/COMPLETED.json")
+        old_campaign = self._read_remote_json(parent_commit, receipt_path)
+        extension = campaign_doc["extension"]
+        if (not old_marker or not old_campaign or old_marker.get("verification_status") != "passed"
+                or old_marker.get("graph_identity_sha256") != extension.get("parent_graph_identity_sha256")
+                or old_campaign.get("campaign_identity_sha256") != extension.get("parent_campaign_identity_sha256")):
+            raise PublicationError("Parent graph or campaign lineage mismatch")
+        for key in ("benchmark", "graph_id", "graph_name", "raw_graph_sha256",
+                    "canonical_graph_sha256", "factor_sha256", "seed_ids", "methods"):
+            if old_marker.get(key) != marker.get(key):
+                raise PublicationError(f"Revision changed frozen graph identity field {key}")
+        for attempt in range(1, self.retries + 1):
+            ref = self._fetch_ref(self.branch)
+            base = self._git("rev-parse", ref).stdout.decode().strip()
+            def object_id(path):
+                return self._git("rev-parse", f"{base}:{path}").stdout.decode().strip()
+            if (self._git("merge-base", "--is-ancestor", parent_commit, base, check=False).returncode != 0
+                    or object_id(target) != parent_tree or object_id(receipt_path) != parent_receipt_blob):
+                raise PublicationError("Graph or receipt changed since extension started; refusing stale overwrite")
+            worktree = Path(tempfile.mkdtemp(prefix="hs-git-revision-"))
+            worktree.rmdir()
+            try:
+                self._git("worktree", "add", "--detach", str(worktree), base)
+                destination = worktree / target
+                shutil.rmtree(destination)
+                shutil.copytree(bundle, destination)
+                atomic_json(worktree / receipt_path, campaign_doc)
+                self._git("add", "--all", "--", target, receipt_path, cwd=worktree)
+                # Check staged bytes against the intended graph manifest before push.
+                for path in sorted(destination.rglob("*")):
+                    if path.is_file():
+                        rel = path.relative_to(worktree).as_posix()
+                        staged = self._git("show", f":{rel}", cwd=worktree).stdout
+                        if hashlib.sha256(staged).hexdigest() != sha256(path):
+                            raise PublicationError(f"Git changed staged bytes: {rel}")
+                self._git("config", "user.name", os.environ.get("HS_GIT_AUTHOR_NAME", "Hyperplane-Sweep Worker"), cwd=worktree)
+                self._git("config", "user.email", os.environ.get("HS_GIT_AUTHOR_EMAIL", "hyperplane-sweep-worker@users.noreply.github.com"), cwd=worktree)
+                self._git("commit", "--no-gpg-sign", "-m", f"experiment: extend {target}", cwd=worktree)
+                commit = self._git("rev-parse", "HEAD", cwd=worktree).stdout.decode().strip()
+                push = self._git("push", self.remote, f"HEAD:refs/heads/{self.branch}", cwd=worktree, check=False)
+                if push.returncode == 0:
+                    verified = self.verify_remote_graph(target, marker["graph_identity_sha256"])
+                    if self.get_remote_json(receipt_path) != campaign_doc:
+                        raise PublicationError("Published revision receipt does not match")
+                    return {"status": "published", "commit": commit, "parent_commit": parent_commit,
+                            "path": target, "remote_verification": verified}
+                stderr = push.stderr.decode("utf-8", errors="replace").lower()
+                if not any(term in stderr for term in ("non-fast-forward", "fetch first", "rejected")):
+                    raise PublicationError("Revision push failed; check Git write permission")
+            finally:
+                self._git("worktree", "remove", "--force", str(worktree), check=False)
+                self._git("worktree", "prune", check=False)
+        raise PublicationError("Revision push retries exhausted")
+
     def verify_remote_graph(self, target: str, graph_identity_sha256: str) -> dict:
         """Fetch a committed graph bundle and verify every SHA-256 entry."""
         target = _safe_relative(target)
@@ -478,11 +574,10 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
                        verification: dict, campaign_identity_sha256: str,
                        graph_identity_sha256: str | None = None,
                        worker_attempt_started_at_utc: str | None = None) -> dict:
-    """Create a self-contained, compressed graph evidence bundle without EVA factors.
+    """Create a self-contained, compressed graph evidence bundle.
 
-    Final packed partitions are published for independent cut verification.
-    EVA factor arrays and active checkpoints remain local; full trajectory
-    replay requires independently re-solving EVA.
+    Retain one final G-Set factor and compact method terminal receipts. Active
+    checkpoint slots and duplicate trajectory arrays remain local.
     """
     import numpy as np
 
@@ -503,7 +598,7 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
     # remains interpretable if the rest of the VM or campaign directory is lost.
     for filename in ("protocol.yaml", "dataset_manifest.json", "dataset_registry.csv",
                      "hardware.json", "hardware_final.json", "environment.json",
-                     "environment-lock.txt", "execution.json", "resource_usage.json",
+                     "environment-lock.txt", "conda-explicit-lock.txt", "execution.json", "resource_usage.json",
                      "events.jsonl", "events.jsonl.sha256"):
         copy_file(local_root / filename, filename)
     for path in sorted(local_root.glob("execution-attempt*.json")):
@@ -523,7 +618,14 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
     factor_ref_path = graph_root / "factor_reference.json"
     if factor_ref_path.exists():
         factor_ref = json.loads(factor_ref_path.read_text(encoding="utf-8"))
-        factor_ref.pop("path", None)  # factor itself is deliberately not published
+        source_factor = factor_ref.pop("path", None)
+        graph_doc = json.loads((graph_root / "graph.json").read_text(encoding="utf-8"))
+        if graph_doc.get("benchmark") == "gset" and source_factor:
+            source_path = graph_root / source_factor
+            if sha256(source_path) != factor_ref["sha256"]:
+                raise PublicationError("Final G-Set factor checksum mismatch")
+            copy_file(source_path, "eva/factor.npy")
+            factor_ref["path"] = "eva/factor.npy"
         atomic_json(out / "factor_reference.json", factor_ref)
 
     trajectory_publication_transforms = []
@@ -668,8 +770,8 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
         "artifact_count": len(entries),
         "total_size_bytes": sum(item["size_bytes"] for item in entries),
         "artifacts": entries,
-        "excluded": ["EVA factor arrays", "EVA working/checkpoint arrays",
-                     "rounding checkpoints"],
+        "excluded": ["non-G-Set EVA factor arrays", "EVA working/checkpoint arrays",
+                     "rounding checkpoint slots (compact terminal state is in receipt.json)"],
     }
     atomic_json(out / "artifact_manifest.json", artifact_manifest)
     manifest_sha = sha256(out / "artifact_manifest.json")

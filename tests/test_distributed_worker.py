@@ -65,13 +65,13 @@ def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_
 
     args = SimpleNamespace(
         benchmark="gset", graphs="all", campaign_id="experiment001", worker_id="vm01",
-        worker_index=0, worker_count=6, max_graphs=1, seeds=31, seed_ids="0",
+        worker_index=0, worker_count=8, max_graphs=1, seeds=31, seed_ids="0",
         master_seed=2026, threads=1,
         storage="resident", local_root=tmp_path / "runs", remote="origin",
         branch="main", base_branch="main", fetch_missing=False, dry_run=False,
         eva_checkpoint_seconds=30.0, rounding_checkpoint_rounds=1,
-        rounding_checkpoint_seconds=0.01, rounding_max_seconds=0.1,
-        patience_iterations=1, patience_seconds=0.001, biqmac_max_seconds=2.0,
+        rounding_checkpoint_seconds=0.01, rounding_max_seconds=None,
+        patience_iterations=None, patience_seconds=None, biqmac_max_seconds=2.0,
         monitor_interval_seconds=0.01, allow_non_github_remote=True,
     )
     first = worker.run_worker(args)
@@ -107,3 +107,18 @@ def test_worker_cuda_gate_fails_before_resolving_or_fetching_graphs(monkeypatch)
     monkeypatch.setattr(worker, "require_physical_cuda", fail_cuda)
     with pytest.raises(RuntimeError, match="physical NVIDIA CUDA GPU required"):
         worker.run_worker(SimpleNamespace(campaign_id="experiment001", dry_run=False, threads=1))
+
+
+
+def test_worker_rejects_noncanonical_worker_count():
+    import pytest
+
+    args = SimpleNamespace(
+        benchmark="gset", graphs="G1", campaign_id="experiment001",
+        worker_id="vm-test", worker_index=0, worker_count=6,
+        max_graphs=1, seeds=1, seed_ids="0", master_seed=2026,
+        threads=1, storage="resident", local_root="runs", remote="origin",
+        branch="main", base_branch="main", fetch_missing=False, dry_run=True,
+    )
+    with pytest.raises(ValueError, match="requires exactly 8 workers"):
+        worker.run_worker(args)

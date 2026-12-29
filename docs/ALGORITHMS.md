@@ -79,10 +79,10 @@ The primary convergence plot uses incumbent cut quality versus native iteration.
 
 Stopping policies in the sole active protocol:
 
-- **G-Set and SNAP/DIMACS10:** 1,000-second active wall-clock cap. For GW, HS, CHS, PHS32 and PHS96, stop early only when both (i) no improvement for 10 consecutive native iterations and (ii) no improvement for 60 elapsed seconds are satisfied. The conjunction is checked at completed-iteration boundaries. KMeansNM stops at a fixed point (unchanged labels), subject to the same 1,000-second cap. An audited certified optimum may stop any method immediately.
+- **G-Set and SNAP/DIMACS10 (protocol v7):** GW, HS, CHS, PHS32 and PHS96 stop after 10 consecutive native iterations without incumbent improvement; KMeansNM stops at a fixed point. The maximum is 500,000 native iterations. Wall-clock time is recorded but does not determine scientific stopping; external timeouts are interruptions, not completed trajectories.
 - **Native BiqMac:** 300-second active wall-clock cap, or immediate termination upon reaching an explicitly audited certified optimum. KMeansNM also stops at its fixed point. A best-known feasible reference is not a certificate and does not trigger early termination.
 
-All methods accept a new incumbent only when the cut improves by more than `1e-8`; ties preserve the prior incumbent. The best partition is retained independently of the current candidate state and is rescored on the original graph at termination. The exact stop reason, elapsed stagnation, iteration count, wall-cap overshoot and best-found iteration/time are saved in the receipt.
+All methods accept a new incumbent only when the cut improves by more than `1e-8`; ties preserve the prior incumbent. The best partition is retained independently of the current candidate state and is rescored on the original graph at termination. The exact stop reason, consecutive non-improvement count, native iteration count and best-found iteration/time are saved in the receipt. Wall-cap overshoot is recorded only for protocols that explicitly use a wall-clock stop.
 
 ## Timing semantics
 

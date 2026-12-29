@@ -135,6 +135,8 @@ def collect_hardware():
     gpus = _nvidia_smi("name,memory.total,driver_version")
     cuda = None
     try:
+        from ..eva.windows_dll import configure_conda_dll_search
+        configure_conda_dll_search()
         from numba import cuda as numba_cuda
         if numba_cuda.is_available():
             device = numba_cuda.get_current_device()
@@ -176,6 +178,35 @@ def collect_hardware():
         "environment_variables": {k: os.environ.get(k) for k in (
             "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS", "CUDA_VISIBLE_DEVICES")},
     }
+
+
+def _collect_conda_explicit_lock():
+    """Return the exact explicit Conda package lock for the active environment."""
+    prefix = os.environ.get("CONDA_PREFIX") or sys.prefix
+    conda_command = (
+        os.environ.get("CONDA_EXE")
+        or os.environ.get("HYPERPLANE_SWEEP_CONDA_BAT")
+        or shutil.which("conda")
+    )
+    if not conda_command:
+        return None, "Conda executable was not discoverable in this process"
+    if str(conda_command).lower().endswith((".bat", ".cmd")):
+        command = [
+            "cmd.exe", "/d", "/c",
+            f'call "{conda_command}" list --explicit --prefix "{prefix}"',
+        ]
+    else:
+        command = [str(conda_command), "list", "--explicit", "--prefix", str(prefix)]
+    try:
+        raw = subprocess.check_output(
+            command, text=True, stderr=subprocess.STDOUT, timeout=30
+        )
+        lines = raw.splitlines()
+        marker_index = lines.index("@EXPLICIT")
+        lock = "\n".join(lines[marker_index:]) + "\n"
+        return lock, None
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
 
 
 def collect_environment(repository_root, source_fingerprint=None):
@@ -224,8 +255,16 @@ def collect_environment(repository_root, source_fingerprint=None):
         pip_freeze = f"# pip freeze unavailable: {type(exc).__name__}: {exc}\n"
     import hashlib
     pip_freeze_sha256 = hashlib.sha256(pip_freeze.encode("utf-8")).hexdigest()
+    conda_explicit_lock, conda_lock_error = _collect_conda_explicit_lock()
+    conda_explicit_lock_sha256 = (
+        hashlib.sha256(conda_explicit_lock.encode("utf-8")).hexdigest()
+        if conda_explicit_lock is not None else None
+    )
     project_hashes = {}
-    for filename in ("pyproject.toml", "environment.yml"):
+    for filename in (
+        "pyproject.toml", "environment.yml", "environment.pcag103a13.yml",
+        "configs/protocol.yaml",
+    ):
         path = Path(repository_root) / filename
         if path.is_file():
             import hashlib
@@ -240,6 +279,9 @@ def collect_environment(repository_root, source_fingerprint=None):
         "pip_freeze": pip_freeze,
         "pip_freeze_sha256": pip_freeze_sha256,
         "pip_freeze_excluded_local_project_lines": excluded_project_lines,
+        "conda_explicit_lock": conda_explicit_lock,
+        "conda_explicit_lock_sha256": conda_explicit_lock_sha256,
+        "conda_explicit_lock_error": conda_lock_error,
         "project_file_sha256": project_hashes,
         "runtime": runtime,
         "threadpools": threadpools,

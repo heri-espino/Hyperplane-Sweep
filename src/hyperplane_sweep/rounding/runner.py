@@ -71,6 +71,7 @@ def _run_rounding_impl(
     config=RoundingConfig(), *, checkpoint_callback=None, resume_state=None, candidate_executor=None,
 ):
     c = config
+    patience_enabled = method != "gw" or c.gw_patience_enabled
     if method not in METHODS:
         raise ValueError(f"Unknown rounding method: {method}")
     if c.regime not in ("patience", "directions", "time", "combined_patience"):
@@ -226,10 +227,10 @@ def _run_rounding_impl(
         if rounds >= c.max_rounds:
             reason = "iteration_limit"
             break
-        if c.regime == "patience" and rounds - last_improvement_round >= c.iteration_patience:
+        if patience_enabled and c.regime == "patience" and rounds - last_improvement_round >= c.iteration_patience:
             reason = "iteration_patience"
             break
-        if c.regime == "combined_patience":
+        if patience_enabled and c.regime == "combined_patience":
             iteration_stagnation = rounds - last_improvement_round
             elapsed_stagnation_ns = elapsed_wall_ns - last_improvement_elapsed_ns
             if (iteration_stagnation >= c.iteration_patience
@@ -471,6 +472,16 @@ def _run_rounding_impl(
     stopping_policy_receipt = asdict(c)
     summary = {
         "method": method,
+        # Compact restart state; the trace and best partition already exist
+        # in trajectory.npz, so do not save a second copy of them.
+        "terminal_state": {
+            "schema_version": 1,
+            "r": np.asarray(r, dtype=np.float64).tolist(),
+            "current_packed_hex": np.packbits(current).tobytes().hex() if method == "kmeans_nm" else None,
+            "improved": bool(improved),
+            "proposal_rng_state": proposal_rng.bit_generator.state,
+            "fallback_rng_state": fallback_rng.bit_generator.state,
+        },
         "configured_cpu_workers": int(c.workers),
         "effective_candidate_workers": int(min(c.workers, WIDTH[method])) if method in WIDTH else 1,
         "candidate_parallelism": (
@@ -520,8 +531,8 @@ def _run_rounding_impl(
         "stopping_regime": c.regime,
         "stopping_policy": stopping_policy_receipt,
         "wall_budget_seconds": c.wall_seconds if c.regime in ("time", "combined_patience") else None,
-        "iteration_patience": c.iteration_patience if c.regime in ("patience", "combined_patience") else None,
-        "patience_seconds": c.patience_seconds if c.regime == "combined_patience" else None,
+        "iteration_patience": c.iteration_patience if patience_enabled and c.regime in ("patience", "combined_patience") else None,
+        "patience_seconds": c.patience_seconds if patience_enabled and c.regime == "combined_patience" else None,
         "iteration_patience_reached_round": iteration_patience_reached_round,
         "iteration_patience_reached_stagnation_ns": iteration_patience_reached_stagnation_ns,
         "patience_threshold_seconds": (effective_patience_threshold_ns / 1e9) if effective_patience_threshold_ns is not None else None,

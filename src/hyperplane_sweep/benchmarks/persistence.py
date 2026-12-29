@@ -1,8 +1,31 @@
 """Atomic small artifacts and content hashes."""
-import json, hashlib, os, tempfile
+import json, hashlib, os, tempfile, time, sys
 from pathlib import Path, PurePosixPath
 from datetime import datetime, timezone
 import numpy as np
+
+def atomic_replace(source, target, *, replace_func=None, sleep_func=None):
+    """Bounded retries for transient Windows locks, using the same flushed file.
+
+    Adapted from maxkcut/scripts/experiment025-windows-io-guard.py
+    at a7fbce621ef440f19b0f0a77eb07e7dce95d71e0.
+    Never delete or rewrite the destination non-atomically.
+    """
+    replace_func = os.replace if replace_func is None else replace_func
+    sleep_func = time.sleep if sleep_func is None else sleep_func
+    delays = (0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0, 1.0, 1.0)
+    for attempt in range(len(delays) + 1):
+        try:
+            replace_func(source, target)
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in (5, 32) or attempt == len(delays):
+                raise
+            print(f"[atomic I/O] Windows lock on {target}; retry {attempt + 1} "
+                  f"after {delays[attempt]:g}s (WinError {error.winerror})",
+                  file=sys.stderr, flush=True)
+            sleep_func(delays[attempt])
+
 
 def sha256(path):
     h=hashlib.sha256()
@@ -16,7 +39,7 @@ def atomic_json(path,data):
     try:
         with os.fdopen(fd,'w',encoding='utf8') as f:
             json.dump(data,f,indent=2,sort_keys=True,allow_nan=False); f.write('\n'); f.flush(); os.fsync(f.fileno())
-        os.replace(tmp,p)
+        atomic_replace(tmp,p)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
 
@@ -29,7 +52,7 @@ def atomic_text(path, text):
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, p)
+        atomic_replace(tmp, p)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -41,7 +64,7 @@ def atomic_npz(path,**arrays):
     try:
         with os.fdopen(fd,'wb') as f:
             np.savez_compressed(f,**arrays);f.flush();os.fsync(f.fileno())
-        os.replace(tmp,p)
+        atomic_replace(tmp,p)
     finally:
         if os.path.exists(tmp): os.unlink(tmp)
 
@@ -55,7 +78,7 @@ def atomic_npy(path, array):
             np.save(f, np.asarray(array), allow_pickle=False)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, p)
+        atomic_replace(tmp, p)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

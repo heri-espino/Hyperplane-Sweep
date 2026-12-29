@@ -1,0 +1,149 @@
+name: GSet SNAP physical runner preflight
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gset-snap-vm-preflight
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: ${{ github.ref == 'refs/heads/feature/gset-snap-deterministic-eight-vm' }}
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - id: targets
+        name: Validate registered runner targets
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          config = json.loads(Path("configs/hardware/runner-targets.json").read_text())
+          targets = config["targets"]
+          assert config["worker_count"] == 8
+          assert 1 <= len(targets) <= 8
+          assert all(type(t["worker_index"]) is int and 0 <= t["worker_index"] < 8 for t in targets)
+          for key in ("worker_index", "runner_label", "expected_machine_id", "expected_runner_name"):
+              assert len({str(t[key]).casefold() for t in targets}) == len(targets), key
+          for t in targets:
+              label = t["runner_label"]
+              assert re.fullmatch(r"\d{2}", label)
+              assert t["expected_machine_id"] == f"PCAG103A-{label}"
+              assert t["expected_runner_name"] == f"pcag103a-{label}--hyperplane-sweep"
+          assert any(t["worker_index"] == 0 and t["runner_label"] == "02" for t in targets)
+          assert any(t["worker_index"] == 6 and t["runner_label"] == "15" for t in targets)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("targets=" + json.dumps(targets, separators=(",", ":")) + "\n")
+          print("Registered worker indices:", [t["worker_index"] for t in targets])
+          print("Unassigned worker indices:", sorted(set(range(8)) - {t["worker_index"] for t in targets}))
+          PY
+
+  physical-preflight:
+    needs: plan
+    name: Worker ${{ matrix.worker_index }} / PCAG103A-${{ matrix.runner_label }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.targets) }}
+    runs-on: [self-hosted, Windows, X64, "${{ matrix.runner_label }}"]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    env:
+      EXPECTED_HOST: ${{ matrix.expected_machine_id }}
+      EXPECTED_RUNNER: ${{ matrix.expected_runner_name }}
+      WORKER_INDEX: ${{ matrix.worker_index }}
+      TARGET_LABEL: ${{ matrix.runner_label }}
+      NUMBA_NUM_THREADS: '32'
+      OPENBLAS_NUM_THREADS: '1'
+      CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: ${{ github.workspace }}/preflight-source/src
+    steps:
+      - name: Verify exact host and runner before checkout
+        run: |
+          if ($env:COMPUTERNAME -ine $env:EXPECTED_HOST) { throw "Unexpected hostname: $env:COMPUTERNAME" }
+          if ($env:RUNNER_NAME -ine $env:EXPECTED_RUNNER) { throw "Unexpected runner: $env:RUNNER_NAME" }
+          Write-Host "Confirmed $env:COMPUTERNAME / $env:RUNNER_NAME"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: preflight-source
+          clean: false
+          persist-credentials: false
+      - name: Inspect existing Conda and capture physical CUDA receipt
+        working-directory: preflight-source
+        run: |
+          $condaBat = (& cmd.exe /d /v:on /c 'call scripts\find-conda.bat && echo !HYPERPLANE_SWEEP_CONDA_BAT!') | Select-Object -Last 1
+          $condaBat = "$condaBat".Trim()
+          if (-not $condaBat -or -not (Test-Path -LiteralPath $condaBat)) { throw "Existing Conda executable unavailable" }
+          $envListOutput = & $condaBat env list --json
+          if ($LASTEXITCODE -ne 0) { throw "Could not list existing Conda environments" }
+          $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
+          $matches = @($envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" })
+          if ($matches.Count -ne 1) { throw "Expected exactly one existing hyperplane-sweep Conda environment; got $($matches.Count)" }
+          $prefix = $matches[0]
+          $env:HYPERPLANE_SWEEP_CONDA_BAT = $condaBat
+          $receipt = Join-Path $env:RUNNER_TEMP "preflight-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:WORKER_INDEX.json"
+          & $condaBat run --no-capture-output --prefix $prefix python scripts/capture_eight_vm_preflight.py --worker-index $env:WORKER_INDEX --runner-label $env:TARGET_LABEL --expected-machine-id $env:EXPECTED_HOST --expected-source-sha $env:GITHUB_SHA --campaign-id experiment002 --publication-branch main --base-branch main --output $receipt | Out-Null
+          $exitCode = $LASTEXITCODE
+          if (Test-Path -LiteralPath $receipt) {
+            $report = Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json
+            Write-Host "Physical CUDA: $($report.cuda_preflight.cuda_is_physical)"
+            Write-Host "CPU affinity: $($report.cpu_affinity_count)"
+            Write-Host "Preflight error count: $(@($report.preflight_errors).Count)"
+            foreach ($issue in $report.preflight_errors) { Write-Host $issue }
+          }
+          if ($exitCode -ne 0) { throw "Physical runner preflight failed (exit $exitCode)" }
+      - name: Upload runner receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-preflight-${{ matrix.worker_index }}
+          path: ${{ runner.temp }}/preflight-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.worker_index }}.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  aggregate:
+    needs: [plan, physical-preflight]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    name: Eight-worker release gate (requires all eight)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TARGETS_JSON: ${{ needs.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[test,analysis]'
+      - run: mkdir -p receipts
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: vm-preflight-*
+          path: receipts
+          merge-multiple: true
+      - name: Verify all eight receipts against registered targets
+        run: |
+          python scripts/validate_eight_vm_preflight.py --directory receipts --targets-json "$TARGETS_JSON" --expected-source-sha "$GITHUB_SHA" --campaign-id experiment002 --publication-branch main --output gate-summary.json
+      - name: Upload aggregate gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eight-worker-gate
+          path: gate-summary.json
+          if-no-files-found: warn
+          retention-days: 90

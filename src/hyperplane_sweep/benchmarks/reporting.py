@@ -9,10 +9,12 @@ from .persistence import atomic_json
 from .verification import verify_campaign
 
 
-def build_report(run_dir):
+def build_report(run_dir, *, verification=None, manifest=None):
     root = Path(run_dir)
-    verification = verify_campaign(root)
-    manifest = json.loads((root / "experiment_manifest.json").read_text(encoding="utf-8"))
+    if verification is None:
+        verification = verify_campaign(root)
+    if manifest is None:
+        manifest = json.loads((root / "experiment_manifest.json").read_text(encoding="utf-8"))
     rows = []
     grouped = defaultdict(list)
     for item in manifest["graphs"]:

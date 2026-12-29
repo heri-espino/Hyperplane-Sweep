@@ -209,7 +209,7 @@ def test_campaign_orchestrator_creates_auditable_run(tmp_path, monkeypatch):
         master_seed=2026, output_base=tmp_path / "results", run_dir=None,
         resume=False, storage="resident", eva_checkpoint_seconds=300.0,
         rounding_checkpoint_rounds=1, rounding_checkpoint_seconds=30.0,
-        rounding_max_seconds=0.01, patience_iterations=None,
+        rounding_max_seconds=None, patience_iterations=None,
         patience_seconds=None, biqmac_max_seconds=300.0,
         monitor_interval_seconds=0.1,
     )
@@ -348,11 +348,11 @@ def test_campaign_rejects_start_count_above_active_protocol(tmp_path):
         threads=1, master_seed=2026, output_base=tmp_path / "results",
         run_dir=None, resume=False, storage="resident",
         eva_checkpoint_seconds=300.0, rounding_checkpoint_rounds=10,
-        rounding_checkpoint_seconds=30.0, rounding_max_seconds=1000.0,
+        rounding_checkpoint_seconds=30.0, rounding_max_seconds=None,
         patience_iterations=None, patience_seconds=None,
         biqmac_max_seconds=300.0, monitor_interval_seconds=1.0,
     )
-    with pytest.raises(ValueError, match="protocol-v5 permits 1 to 31"):
+    with pytest.raises(ValueError, match="protocol-v10 permits 1 to 31"):
         campaign.run_campaign(args)
 
 

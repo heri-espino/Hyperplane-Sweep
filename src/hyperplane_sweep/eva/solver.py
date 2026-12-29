@@ -246,7 +246,8 @@ def solve_eva(graph, rng, config=EVAConfig(), folder=None, resume=False):
         sweep_cpu_ns = time.process_time_ns() - sweep_cpu_start
         cumulative_wall_ns = prior_algorithm_wall_ns + time.perf_counter_ns() - algorithm_started_wall
         cumulative_cpu_ns = prior_algorithm_cpu_ns + time.process_time_ns() - algorithm_started_cpu
-        cumulative_gpu_device_ns = prior_algorithm_gpu_device_ns + gpu_device_ns
+        prior_algorithm_gpu_device_ns += gpu_device_ns
+        cumulative_gpu_device_ns = prior_algorithm_gpu_device_ns
         row = {
             "sweep": int(sweep_index),
             "objective": float(objective),

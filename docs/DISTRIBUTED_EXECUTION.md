@@ -1,8 +1,8 @@
-# Six-VM distributed execution and GitHub durability
+# Eight-VM distributed execution and GitHub durability
 
 ## 1. Design invariants
 
-The six workers are independent, disposable executors. GitHub is the durable source of truth for completed graph instances; worker-local storage is a cache for EVA factors and active checkpoints.
+The eight workers are independent, disposable executors. GitHub is the durable source of truth for completed graph instances; worker-local storage is a cache for EVA factors and active checkpoints.
 
 The system enforces these invariants:
 
@@ -17,19 +17,22 @@ The system enforces these invariants:
 7. Git LFS is forbidden for results. The publisher uses ordinary Git blobs, splits oversized artifacts into checksummed 40 MiB parts and rejects any residual blob above 90 MiB.
 8. EVA factors and active checkpoints are worker-local; published receipts retain factor hashes and convergence evidence so a verifier can re-solve EVA.
 
+Before any numerical campaign, complete the read-only eight-VM runner preflight described in [VM_RUNNER_PREFLIGHT.md](VM_RUNNER_PREFLIGHT.md). The preflight must verify eight unique custom runner labels, physical hosts and runner names; matching stable hardware/software fingerprints; the existing Conda environment and explicit package lock; physical CUDA; NTP synchronization; 32-thread capacity; and the exact G-Set/SNAP registry-order shards. It must not install packages, fetch benchmark graphs, solve EVA or publish results.
+
 ## 2. Campaign identity
 
-Use one sequential campaign ID for all six VMs, for example `experiment001`. The same ID is scoped under each benchmark path:
+Use one sequential campaign ID for all eight VMs running a given benchmark. Campaign IDs are benchmark-scoped: G-Set pilot `experiment001`, full G-Set `experiment002`, and SNAP its own sequence.
 
 ```text
-results/gset/experiment001/
+results/gset/experiment001/ # one-graph seed-0 pilot
+results/gset/experiment002/ # full 71-graph, 31-seed campaign # one-graph seed-0 pilot
+results/gset/experiment002/ # full 71-graph, 31-seed campaign
 results/snap_dimacs10/experiment001/
-results/biqmac/experiment001/
 ```
 
-Before the campaign, commit the source/protocol to the GitHub repository, create a Git tag and check out that exact commit in a clean Git clone on all six VMs. Publishing workers cannot run directly from an extracted ZIP because they need the Git repository and configured remote. The worker requires a clean Git working tree and records `source_commit_sha` in `campaign.json`. Do not pull code updates during the campaign; result publication happens in a temporary detached worktree and does not change the pinned source checkout.
+Before the campaign, commit the exact source/protocol package to GitHub and record its commit SHA. Check out that same SHA in a clean Git clone on all eight VMs; a remote tag is not required. The pilot source receipt records the commit SHA, tree SHA, protocol checksum, explicit Conda lock hash, pip-freeze hash and hardware-inventory hash. Publishing workers cannot run directly from an extracted ZIP because they need the Git repository and configured remote. The worker requires a clean Git working tree and records `source_commit_sha` in `campaign.json`. Do not pull code updates during the campaign; result publication happens in a temporary detached worktree and does not change the pinned source checkout.
 
-The first worker publishes `campaign.json`. Its identity binds:
+The first worker publishes `campaign.json`. Its identity binds the source/protocol/dataset and exact numerical hardware/software fingerprints. Its identity binds:
 
 - protocol file SHA-256 and protocol ID;
 - exact clean source Git commit SHA and source fingerprint;
@@ -37,19 +40,20 @@ The first worker publishes `campaign.json`. Its identity binds:
 - dataset registry SHA-256;
 - seed IDs `0..30`, master seed 2026 and PCG64 stream policy;
 - six methods, EVA/rounding configuration, stopping policies, CPU worker count and storage mode;
-- requested backend policy and worker count.
+- requested backend policy and worker count;
+- stable hardware fingerprint, software environment fingerprint and explicit Conda package-lock SHA-256.
 
-`worker-id`, `worker-index`, local path and host-specific hardware measurements are not part of the shared campaign identity. They are recorded per graph. All workers must use the same worker count, graph selection and scientific settings. Changing a scientific parameter requires a new sequential campaign ID and protocol review.
+`worker-id`, `worker-index`, local path and host-specific hardware measurements are not part of the shared campaign identity. They are recorded per graph. All eight workers must use the same worker count, graph selection, source/protocol, seed list, master seed, hardware fingerprint, software fingerprint and scientific settings. Changing a scientific parameter requires a new sequential campaign ID and protocol review.
 
 ## 3. Deterministic sharding
 
-The graph registry order is frozen by its checksum. With six workers, record position `j` (zero-based) is assigned to worker `j % 6`:
+The graph registry order is frozen by its checksum. With eight workers, record position `j` (zero-based) is assigned to worker `j % 8`:
 
 ```python
-assigned = [record for j, record in enumerate(records) if j % 6 == worker_index]
+assigned = [record for j, record in enumerate(records) if j % 8 == worker_index]
 ```
 
-This produces a deterministic partition without a mutable shared queue or lock service. All six VMs must use the same graph selection and `--worker-count 6`.
+This produces a deterministic partition without a mutable shared queue or lock service. All eight VMs must use the same graph selection and `--worker-count 8`.
 
 `--max-graphs N` limits newly published graphs in one invocation. It does not alter the shard. Re-running the same command first skips graph completion markers already on GitHub, then continues with the next unfinished graph. This supports planned batches such as three graphs per VM invocation.
 
@@ -78,7 +82,7 @@ Published for every graph:
 - graph identity, source URL/reference provenance, raw and canonical graph hashes, `n`, `m` and weight semantics;
 - protocol snapshot, campaign identity and source fingerprint;
 - EVA backend selection/preflight, rank, dtype, factor hash, objective, convergence thresholds/residuals, per-sweep trace and factor receipt;
-- hardware and software inventory, environment lock, resource samples and worker ID;
+- hardware and software inventory, pip and explicit Conda environment locks, resource samples and worker ID;
 - all 31 seed records, initial normals and packed initial partitions;
 - all six methods' full compressed per-iteration traces, receipts, CPU-seconds, wall seconds, stopping times/reasons, counters and final packed partitions;
 - local independent-verification receipt and complete artifact SHA-256 inventory;
@@ -126,10 +130,10 @@ Use a GitHub credential helper or SSH key with least-privilege repository Conten
 
 ```bash
 # Remote coverage
-hyperplane-sweep remote-status --benchmark gset --campaign-id experiment001 --graphs all
+hyperplane-sweep remote-status --benchmark gset --campaign-id experiment002 --graphs all
 
 # Verify artifact hashes, input graph, seeds, all partitions and scores
-hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1
 
 # Re-solve EVA and compare factor/objective/projection evidence
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --recompute-eva
@@ -138,14 +142,14 @@ hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 -
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --replay
 ```
 
-The first verification level is independent of EVA: it checks the downloaded graph, published artifact manifest, initial seed stream, paired initialization, every final partition, every cut score, trace invariants and receipts. The second re-solves EVA and compares objective/feasibility and, where the numerical environment matches, factor hash and initial projections. The third replays all six algorithms to their recorded round counts and compares traces/partition hashes. Bitwise equality across different GPU models or drivers is not guaranteed; record and report numerical agreement separately.
+The first verification level is independent of EVA: it checks the downloaded graph, published artifact manifest, initial seed stream, paired initialization, every final partition, every cut score, trace invariants and receipts. The second re-solves EVA and compares objective/feasibility and, where the numerical environment matches, factor hash and initial projections. The third replays all six algorithms to their recorded round counts and compares traces/partition hashes. Bitwise equality across different GPU models or drivers is not guaranteed; campaign identity rejects mismatched GPU/driver and Conda/software fingerprints before a worker joins. Record numerical agreement separately for explicitly designed cross-device studies.
 
 ## 9. Reproduction acceptance tests
 
-Before a definitive six-VM campaign, require evidence for:
+Before a definitive eight-VM campaign, require evidence for:
 
 - one graph executed on a physical NVIDIA GPU with CPU/GPU objective and feasibility comparison;
-- six simultaneous workers publishing different graph IDs to a test GitHub branch;
+- eight simultaneous workers publishing different graph IDs to a test GitHub branch;
 - a forced non-fast-forward race with successful rebase/retry;
 - interruption during EVA, during rounding, after local verification and during push;
 - ordinary reboot resume from local checkpoints;
@@ -154,4 +158,4 @@ Before a definitive six-VM campaign, require evidence for:
 - clean `verify-published` and full EVA/rounding replay;
 - no LFS attributes, oversized-file chunk/reassembly integrity and no result blob exceeding 90 MiB.
 
-These acceptance tests are release gates; local bare-Git tests do not substitute for a real six-VM GitHub concurrency test.
+These acceptance tests are release gates; local bare-Git tests do not substitute for a real eight-VM GitHub concurrency test.
