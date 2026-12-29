@@ -1,6 +1,6 @@
 """Dataset registry and strict graph/reference loading for supported benchmark cohorts."""
 from __future__ import annotations
-import csv, json, hashlib
+import csv, json, hashlib, math
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from ..graph import Graph
@@ -148,15 +148,25 @@ def list_graphs(benchmark, root=ROOT):
                 raise ValueError(f"BiqMac reference family mismatch for {name}: {ref['family']} != {row['family']}")
             if ref["reference_status"]!="published_optimum" or ref["stop_on_reference_optimum"].strip().lower()!="true":
                 raise ValueError(f"BiqMac reference is not eligible for published-optimum stopping: {name}")
+            if ref.get("objective_convention") != "sum of edge weights crossing the cut":
+                raise ValueError(f"Unsupported BiqMac objective convention for {name}: {ref.get('objective_convention')}")
+            if not ref.get("reference_basis") or not ref.get("source_url") or not ref.get("source_table"):
+                raise ValueError(f"BiqMac reference provenance is incomplete for {name}")
+            reference_value = float(ref["reference_cut"])
+            tolerance = float(ref.get("reference_tolerance") or 1e-6)
+            if not math.isfinite(reference_value) or not math.isfinite(tolerance) or tolerance <= 0:
+                raise ValueError(f"Invalid BiqMac published optimum or tolerance for {name}")
+            if not str(ref["source_url"]).startswith("https://biqmac.aau.at/"):
+                raise ValueError(f"Unexpected BiqMac reference source URL for {name}")
             records.append(GraphRecord(
                 benchmark,3,index,name,(root/"data/cache/biqmac"/f"{name}.txt").relative_to(root).as_posix(),
-                "biqmac",reference_cut=float(ref["reference_cut"]),reference_status="published_optimum",
+                "biqmac",reference_cut=reference_value,reference_status="published_optimum",
                 source_url=data.get("source_url"),expected_n=int(row["n"]),expected_m=int(row["nonzero_edges"]),
                 raw_sha256=row.get("sha256"),
                 metadata={k:v for k,v in row.items() if k not in ("graph","n","nonzero_edges","sha256")},
                 reference_basis=ref["reference_basis"],reference_source_url=ref["source_url"] or BIQMAC_REFERENCE_SOURCE,
                 reference_table=ref["source_table"],stop_on_reference_optimum=True,
-                reference_tolerance=float(ref.get("reference_tolerance") or 1e-6),
+                reference_tolerance=tolerance,
                 reference_registry_path=ref_path.relative_to(root).as_posix(),
                 reference_registry_sha256=ref_sha,
             ))
