@@ -26,7 +26,7 @@ The current campaign workflow is `.github/workflows/gset-snap-eight-vm.yml`. It 
 
 All eight VMs check out the same clean, tagged source commit. The preflight sorts their unique host names case-insensitively and freezes a stable host-to-worker-index mapping `0..7`; registry-order round robin then assigns each graph to exactly one VM. The host-to-index mapping remains the same across batch reruns, preserving each VM's local checkpoint identity. The default campaign uses seed IDs `0..30`, master seed 2026, all six rounding methods, and 32 CPU workers for candidate batches.
 
-The workflow defaults to **preflight only**. It can be started by pushing a commit containing `[preflight-gset-snap-8vm]` or `[run-gset-snap-8vm]` to the campaign branch. After the workflow is on the repository's default branch, `workflow_dispatch` offers `preflight` and `run` modes. A full run is gated on successful eight-host preflight and creates a source tag before any graph solve.
+The workflow defaults to **preflight only**. It can be started by pushing a commit containing `[preflight-gset-snap-8vm]` or `[run-gset-snap-8vm]` to the campaign branch. After the workflow is on the repository's default branch, `workflow_dispatch` offers `preflight` and `run` modes. A full run is gated on successful eight-host preflight and creates an immutable source tag plus a preflight tag containing the host-to-worker mapping and Conda/Python/CUDA fingerprint. Every subsequent batch must match that tag; changing the VM pool or software environment requires a new campaign ID.
 
 Example VM 01 manual command (repeat on each VM with a unique worker ID and index):
 

@@ -50,6 +50,7 @@ An implemented feature or passing software test does not by itself close a scien
 
 - [ ] Clean Windows 11 installation using `install.bat` on a physical NVIDIA VM.
 - [ ] Pass the eight-VM preflight: eight distinct self-hosted Windows X64 machines, physical CUDA, 32 CPU workers, synchronized clocks, identical software-stack fingerprints, a stable hostname-to-worker-index mapping, and exact G-Set/SNAP shard coverage.
+- [ ] Create/verify the immutable campaign preflight tag containing source SHA, base/results branches, host mapping and software-stack fingerprint before any graph solve; reject later batches if any field changes.
 - [ ] Run eight simultaneous physical VMs against a dedicated GitHub results branch with the same campaign identity and distinct worker indices; each VM runs G-Set and SNAP/DIMACS10 shards sequentially.
 - [ ] Force overlapping pushes and verify fetch/rebase/retry, completion markers and immutable graph identities.
 - [ ] Test real GitHub authentication, Contents write permissions, branch protection and credential renewal without exposing tokens.

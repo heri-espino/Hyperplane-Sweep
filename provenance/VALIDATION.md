@@ -53,3 +53,6 @@ The eight-VM workflow is added on branch `feature/eight-vm-gset-snap-campaign`. 
 
 
 The preflight mapping is deterministic by case-insensitive hostname order rather than GitHub matrix scheduling order. This keeps each physical VM's worker index stable between bounded workflow invocations and preserves worker-local checkpoint paths when GitHub schedules jobs differently on a later run.
+
+
+For bounded multi-run campaigns, the workflow creates an annotated preflight tag named `hyperplane-sweep-<campaign-id>-gset-snap-preflight`. Its canonical JSON message freezes the source commit, base/results branches, stable hostname-to-worker-index map and Conda/Python/CUDA software-stack fingerprint. Later batch runs verify this tag before launching workers; a changed host pool or environment requires a new campaign ID.
