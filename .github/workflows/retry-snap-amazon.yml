@@ -1,0 +1,265 @@
+name: Retry SNAP Amazon on VM 19
+# Acquisition pilot, exact original numerical source, no G-Set work.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/retry-snap-amazon.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snap-amazon-retry-experiment007
+  cancel-in-progress: false
+jobs:
+  amazon:
+    name: Amazon only on PCAG103A-19
+    runs-on: [self-hosted, Windows, X64, '19']
+    timeout-minutes: 4320
+    env:
+      TARGET_LABEL: '19'
+      NUMBA_NUM_THREADS: '32'
+      OPENBLAS_NUM_THREADS: '1'
+      CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: ${{ github.workspace }}/src
+      HYPERPLANE_SWEEP_SOURCE_SHA: 76d1bc5cfe22516ae908bb05231e662597e486ab
+    steps:
+      - name: Confirm host and expose provisioned user-scope Git before checkout
+        shell: powershell
+        run: |
+          if ($env:COMPUTERNAME -ine "PCAG103A-$env:TARGET_LABEL" -or $env:RUNNER_NAME -ine "pcag103a-$env:TARGET_LABEL--hyperplane-sweep") { throw "Unexpected runner identity." }
+          $prefix = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep"
+          if (-not (Test-Path -LiteralPath (Join-Path $prefix "conda-meta"))) { throw "Expected provisioned Conda prefix is missing; run main provisioning first." }
+          $candidates = @("Library\bin","Library\mingw-w64\bin","Library\usr\bin","Scripts") | ForEach-Object { Join-Path $prefix $_ }
+          $gitDir = @($candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ "git.exe") }) | Select-Object -First 1
+          if (-not $gitDir) { throw "Conda-managed Git is not installed; run main provisioning first." }
+          $paths = @($gitDir) + @($candidates | Where-Object { $_ -ne $gitDir -and (Test-Path -LiteralPath $_) })
+          $env:PATH = ($paths -join ";") + ";" + $env:PATH
+          $version = & (Join-Path $gitDir "git.exe") --version
+          if ($LASTEXITCODE -ne 0 -or -not ($version -match '^git version ')) { throw "Provisioned Git executable failed." }
+          Write-Host $version
+          $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          # GITHUB_PATH prepends later entries first. Write in reverse priority.
+          [array]::Reverse($paths)
+          foreach ($directory in $paths) {
+            [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$directory$([Environment]::NewLine)", $utf8NoBom)
+          }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: 76d1bc5cfe22516ae908bb05231e662597e486ab
+          fetch-depth: 0
+          clean: false
+
+      - name: Require real Git checkout at pinned source revision
+        shell: powershell
+        run: |
+          $inside = git rev-parse --is-inside-work-tree
+          if ($LASTEXITCODE -ne 0 -or $inside -ne "true") { throw "Checkout is not a Git worktree." }
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sha -ne $env:HYPERPLANE_SWEEP_SOURCE_SHA) { throw "Unexpected source revision." }
+
+      - name: Locate existing user Conda installation and environment
+        shell: powershell
+        run: |
+          $condaBat = (& cmd.exe /d /v:on /c 'call scripts\find-conda.bat && echo !HYPERPLANE_SWEEP_CONDA_BAT!') | Select-Object -Last 1
+          $condaBat = "$condaBat".Trim()
+          if (-not $condaBat -or -not (Test-Path $condaBat)) {
+            throw "Conda was not found for the Actions runner account. No administrator or system installation will be attempted."
+          }
+          $envListOutput = & $condaBat env list --json
+          if ($LASTEXITCODE -ne 0) { throw "Unable to query the runner account's Conda environments." }
+          $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
+          $matches = @($envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" })
+          if ($matches.Count -ne 1) { throw "Expected exactly one provisioned project environment." }
+          $envPrefix = $matches[0]
+          if ($envPrefix -ine (Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep")) { throw "Selected prefix does not match the provisioned Git prefix." }
+          if (-not $envPrefix) {
+            throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it using the main-branch Provision Windows experiment environments workflow, then retry."
+          }
+          $localRoot = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\runs"
+          $verificationRoot = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\verification"
+          New-Item -ItemType Directory -Force -Path $localRoot,$verificationRoot | Out-Null
+          $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_BAT=$condaBat$([Environment]::NewLine)", $utf8NoBom)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_PREFIX=$envPrefix$([Environment]::NewLine)", $utf8NoBom)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_LOCAL_ROOT=$localRoot$([Environment]::NewLine)", $utf8NoBom)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_VERIFICATION_ROOT=$verificationRoot$([Environment]::NewLine)", $utf8NoBom)
+          Write-Host "Using existing Conda environment: $envPrefix"
+          Write-Host "Persistent checkpoint root: $localRoot"
+
+      - name: Install only the pinned project source into the provisioned environment
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw "Project installation failed. Use the main-branch provisioning workflow first." }
+
+      - name: Verify Conda interpreter and project dependencies
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import sys, numpy, scipy, numba, pytest, matplotlib; print('executable=' + sys.executable); print('prefix=' + sys.prefix); print('numpy=' + numpy.__version__); print('scipy=' + scipy.__version__); print('numba=' + numba.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "The existing Conda environment failed its dependency check." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import os,sys; assert os.path.normcase(os.path.realpath(sys.prefix)) == os.path.normcase(os.path.realpath(os.environ['CONDA_PREFIX']))"
+          if ($LASTEXITCODE -ne 0) { throw "Python is not running inside the selected Conda prefix." }
+
+      - name: Confirm 32 CPU workers
+        shell: powershell
+        run: |
+          $affinity = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import psutil; print(len(psutil.Process().cpu_affinity()))"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect CPU affinity from the Conda environment." }
+          if ([int]$affinity -lt 32) { throw "The protocol requires 32 logical CPUs; this runner process has access to only $affinity. Refusing to silently reduce --threads." }
+          Write-Host "Verified logical CPU affinity: $affinity"
+
+      - name: Diagnose NVIDIA driver and CUDA runtime visibility
+        shell: powershell
+        run: |
+          $smiPath = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not $smiPath) {
+            $candidate = Join-Path $env:ProgramFiles "NVIDIA Corporation\NVSMI\nvidia-smi.exe"
+            if (Test-Path $candidate) { $smiPath = $candidate }
+          }
+          if (-not $smiPath) { throw "nvidia-smi was not found; refusing production CUDA execution." }
+          & $smiPath --query-gpu=name,driver_version,memory.total --format=csv,noheader
+          if ($LASTEXITCODE -ne 0) { throw "nvidia-smi could not query the installed GPU/driver." }
+          Write-Host "CUDA_PATH=$env:CUDA_PATH"
+          $envCudaBin = Join-Path $env:HYPERPLANE_SWEEP_CONDA_PREFIX "Library\bin"
+          if (Test-Path $envCudaBin) { Get-ChildItem -Path $envCudaBin -Filter "cudart64_*.dll" -File | Select-Object -ExpandProperty FullName }
+
+      - name: Compile and execute a physical CUDA smoke kernel
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/physical_cuda_smoke.py
+          if ($LASTEXITCODE -ne 0) { throw "Physical CUDA kernel execution failed. No graph execution is permitted." }
+
+      - name: Capture exact hardware and Conda package inventory
+        shell: powershell
+        run: |
+          $hardware = Join-Path $env:RUNNER_TEMP "pcag-hardware.json"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep hardware --output $hardware
+          if ($LASTEXITCODE -ne 0) { throw "Could not capture hardware inventory from the Conda environment." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT list --explicit --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP "conda-explicit-lock.txt")
+          if ($LASTEXITCODE -ne 0) { throw "Could not export the explicit Conda package lock." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -m pip freeze | Out-File -Encoding utf8 (Join-Path $env:RUNNER_TEMP "pip-freeze.txt")
+          if ($LASTEXITCODE -ne 0) { throw "Could not export the pip package inventory." }
+
+      - name: Configure Git publication and persistent SNAP input cache
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local core.autocrlf false
+          $persistent = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\inputs\snap_dimacs10"
+          $checkoutCache = Join-Path $env:GITHUB_WORKSPACE "data\cache\snap_dimacs10"
+          if (Test-Path -LiteralPath $checkoutCache) {
+            $item = Get-Item -LiteralPath $checkoutCache -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+              if ([string]$item.Target -ine $persistent) { throw "Unexpected SNAP cache junction target." }
+            } else {
+              if (Test-Path -LiteralPath $persistent) { throw "Two SNAP caches exist; refusing to overwrite either." }
+              New-Item -ItemType Directory -Force -Path (Split-Path $persistent -Parent) | Out-Null
+              Move-Item -LiteralPath $checkoutCache -Destination $persistent
+            }
+          }
+          if (-not (Test-Path -LiteralPath $persistent)) {
+            New-Item -ItemType Directory -Force -Path $persistent | Out-Null
+          }
+          if (-not (Test-Path -LiteralPath $checkoutCache)) {
+            New-Item -ItemType Junction -Path $checkoutCache -Target $persistent | Out-Null
+          }
+          $gitStatus = git status --porcelain
+          if ($LASTEXITCODE -ne 0 -or $gitStatus) { throw "Source checkout is not clean: $gitStatus" }
+          $evidence = Join-Path $env:RUNNER_TEMP "snap-amazon-retry-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+
+      - name: Retry the current official Matrix Market link once and preserve the archive
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $evidence = Join-Path $env:RUNNER_TEMP "snap-amazon-retry-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $env:SNAP_RETRY_EVIDENCE = $evidence
+          $script = Join-Path $evidence "retry_amazon.py"
+          @'
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import shutil
+          import tarfile
+          import tempfile
+          import urllib.request
+          from hyperplane_sweep.benchmarks.persistence import atomic_json, atomic_replace, sha256
+          from hyperplane_sweep.execution.full_campaign import preflight
+
+          evidence = Path(os.environ["SNAP_RETRY_EVIDENCE"])
+          atomic_json(evidence / "preflight.json", preflight("19"))
+          cache = Path("data/cache/snap_dimacs10")
+          cache.mkdir(parents=True, exist_ok=True)
+          target = cache / "amazon.mtx"
+          archive = cache / "amazon.tar.gz"
+          # Exact Matrix Market link exposed by the official Amazon matrix page.
+          # Do not impersonate a browser, rotate addresses, or retry a refusal.
+          url = "https://suitesparse-collection-website.herokuapp.com/MM/SNAP/com-Amazon.tar.gz"
+          receipt = {"graph": "amazon", "official_download_page": "https://sparse.tamu.edu/SNAP/com-Amazon",
+                     "requested_url": url, "status": "pending"}
+          try:
+              if target.exists() or archive.exists():
+                  receipt.update(status="existing_cache", archive_sha256=sha256(archive) if archive.exists() else None)
+              else:
+                  fd, tmp = tempfile.mkstemp(prefix="amazon-retry-", suffix=".tar.gz.part", dir=cache)
+                  os.close(fd)
+                  try:
+                      with urllib.request.urlopen(url, timeout=120) as response, open(tmp, "wb") as out:
+                          receipt["final_url"] = response.geturl()
+                          receipt["http_status"] = response.status
+                          shutil.copyfileobj(response, out)
+                          out.flush()
+                          os.fsync(out.fileno())
+                      with tarfile.open(tmp, "r:gz") as tf:
+                          matches = [m for m in tf.getmembers() if m.isfile() and PurePosixPath(m.name).name == "com-Amazon.mtx"]
+                          if len(matches) != 1:
+                              raise ValueError("Archive does not contain exactly one com-Amazon.mtx")
+                      digest = sha256(tmp)
+                      atomic_replace(tmp, archive)
+                      receipt.update(status="downloaded", archive_sha256=digest, bytes=archive.stat().st_size)
+                  finally:
+                      Path(tmp).unlink(missing_ok=True)
+              print(json.dumps(receipt, indent=2), flush=True)
+          except Exception as exc:
+              receipt.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+              if hasattr(exc, "code"):
+                  receipt["http_status"] = exc.code
+              raise
+          finally:
+              atomic_json(evidence / "acquisition.json", receipt)
+          '@ | Set-Content -LiteralPath $script -Encoding UTF8
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python $script
+          if ($LASTEXITCODE -ne 0) { throw "Single acquisition retry failed; no numerical experiment started." }
+
+      - name: Run Amazon under the original campaign and independently replay it
+        shell: powershell
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP "snap-amazon-retry-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $env:SNAP_RETRY_EVIDENCE = $evidence
+          $script = Join-Path $evidence "run_amazon.py"
+          @'
+          import os
+          from pathlib import Path
+          from hyperplane_sweep.benchmarks.persistence import atomic_json
+          from hyperplane_sweep.execution.full_campaign import preflight, run_graph_task
+          preflight("19")
+          result = run_graph_task("snap_dimacs10", "amazon", "19",
+                      Path(os.environ["HYPERPLANE_SWEEP_LOCAL_ROOT"]),
+                      Path(os.environ["HYPERPLANE_SWEEP_VERIFICATION_ROOT"]))
+          atomic_json(Path(os.environ["SNAP_RETRY_EVIDENCE"]) / "graph-result.json", result)
+          '@ | Set-Content -LiteralPath $script -Encoding UTF8
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python $script
+          if ($LASTEXITCODE -ne 0) { throw "Amazon execution or replay failed; original checkpoints retained." }
+
+      - name: Upload acquisition and verification receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snap-amazon-retry-19
+          path: ${{ runner.temp }}/snap-amazon-retry-${{ github.run_id }}-${{ github.run_attempt }}/**
+          if-no-files-found: warn
+          retention-days: 90

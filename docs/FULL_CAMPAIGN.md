@@ -23,3 +23,7 @@ Output paths:
 - experiments/snap_dimacs10/iterations1000-patience100-seeds31/<graph>/
 
 Results and coverage: pending full-campaign execution. Latest pre-change v9 CPU regression 106 passed (52483749171). Full v10 regression and physical preflight are required.
+
+## Targeted SNAP acquisition retry
+
+Original experiment007 run 52536987231 encountered HTTP 403 on the initial SNAP download attempts. G-Set results are not rerun. Owner authorized a retry. New main-only workflow .github/workflows/retry-snap-amazon.yml uses VM19, pinned source 76d1bc5cfe22516ae908bb05231e662597e486ab and the exact reference runtime. It attempts only Amazon via the official Matrix Market link currently exposed on the SuiteSparse Amazon page (https://suitesparse-collection-website.herokuapp.com/MM/SNAP/com-Amazon.tar.gz), checks the expected archive member and records the effective URL and SHA-256, then uses the unchanged experiment007 graph task, original seeds and policy. It preserves an existing cache, does not retry a 403, and does not trigger the other SNAP downloads automatically. Existing workers on VM02/23 remain untouched. Acquisition and verification receipts are uploaded. No change to numerical source, and no new cohort ID.
