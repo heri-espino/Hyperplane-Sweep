@@ -10,6 +10,9 @@ on:
       - feature/gset-snap-deterministic-eight-vm
     paths:
       - .github/workflows/gset-pcag103a13-pilot.yml
+  pull_request:
+    branches:
+      - feature/biqmac-published-optimum-stopping
   workflow_dispatch:
 
 permissions:
@@ -21,7 +24,7 @@ concurrency:
 
 jobs:
   cpu-validation:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
     name: CPU regression preflight
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -141,11 +144,12 @@ jobs:
         shell: powershell
         run: |
           $tag = "hyperplane-sweep-experiment001-source"
+          $sourceSha = $env:HYPERPLANE_SWEEP_SOURCE_SHA
           $existing = git rev-parse -q --verify "refs/tags/$tag^{commit}" 2>$null
           if ($LASTEXITCODE -eq 0) {
-            if ($existing.Trim() -ne $env:GITHUB_SHA) { throw "The source tag already points to a different commit." }
+            if ($existing.Trim() -ne $sourceSha) { throw "The source tag already points to a different commit." }
           } else {
-            git tag -a $tag $env:GITHUB_SHA -m "Experiment001 deterministic GSet G1 seed-0 source and protocol"
+            git tag -a $tag $sourceSha -m "Experiment001 deterministic GSet G1 seed-0 source and protocol"
             if ($LASTEXITCODE -ne 0) { throw "Could not create the immutable source tag." }
             git push origin "refs/tags/$tag"
             if ($LASTEXITCODE -ne 0) { throw "Could not publish the immutable source tag." }
