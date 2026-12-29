@@ -68,7 +68,8 @@ def fetch():
     manifest = {
         "schema_version": 1, "source_url": URL, "archive_sha256": archive_hash,
         "catalog_status": "audited_family_counts_and_native_parsing",
-        "reference_status": "no_certified_optimum_table_pinned_by_this_fetcher",
+        "reference_status": "published_optimum_targets_pinned_in_repository_reference_registry",
+        "reference_registry_path": "data/benchmarks/references/biqmac-reference-values.csv",
         "graphs": catalog,
     }
     (CACHE / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
