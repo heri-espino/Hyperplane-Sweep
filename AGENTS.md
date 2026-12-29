@@ -31,7 +31,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 
 ## Eight-VM execution and durable results
 
-- Use `hyperplane-sweep worker` for distributed campaigns. Commit and tag the exact source/protocol first; workers require a clean Git working tree and bind the exact source commit into campaign identity.
+- Use `hyperplane-sweep worker` for distributed campaigns. Commit the exact source/protocol and pin the same immutable commit SHA on every VM; a remote Git tag is not required. The pilot source receipt records source commit/tree SHA and protocol, Conda, pip and hardware checksums. Workers require a clean Git working tree and bind the exact source commit into campaign identity.
 - All eight VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, hardware fingerprint, software/Conda lock, publication repository and branch. Only worker ID and worker index differ.
 - Default assignment is deterministic registry-order round robin over eight workers. A graph is completed on one worker from EVA through all six methods.
 - GitHub is the durable source of truth for completed graphs. Each complete, independently verified graph is published in one atomic ordinary-Git commit under `results/<benchmark>/<campaign-id>/graphs/<graph>/`.

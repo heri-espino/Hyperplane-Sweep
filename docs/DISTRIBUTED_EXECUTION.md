@@ -30,7 +30,7 @@ results/gset/experiment002/ # full 71-graph, 31-seed campaign
 results/snap_dimacs10/experiment001/
 ```
 
-Before the campaign, commit the source/protocol to the GitHub repository, create a Git tag and check out that exact commit in a clean Git clone on all eight VMs. Publishing workers cannot run directly from an extracted ZIP because they need the Git repository and configured remote. The worker requires a clean Git working tree and records `source_commit_sha` in `campaign.json`. Do not pull code updates during the campaign; result publication happens in a temporary detached worktree and does not change the pinned source checkout.
+Before the campaign, commit the exact source/protocol package to GitHub and record its commit SHA. Check out that same SHA in a clean Git clone on all eight VMs; a remote tag is not required. The pilot source receipt records the commit SHA, tree SHA, protocol checksum, explicit Conda lock hash, pip-freeze hash and hardware-inventory hash. Publishing workers cannot run directly from an extracted ZIP because they need the Git repository and configured remote. The worker requires a clean Git working tree and records `source_commit_sha` in `campaign.json`. Do not pull code updates during the campaign; result publication happens in a temporary detached worktree and does not change the pinned source checkout.
 
 The first worker publishes `campaign.json`. Its identity binds the source/protocol/dataset and exact numerical hardware/software fingerprints. Its identity binds:
 
