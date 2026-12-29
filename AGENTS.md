@@ -2,7 +2,7 @@
 
 ## Repository-first workflow
 
-Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
+Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v6 and its reference-target policy; do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
 
 ## Canonical scientific protocol
 
@@ -10,7 +10,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - One EVA factor is solved per graph and shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
 - G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. Never silently change rank or precision.
 - All six methods share each seed's initial normal and partition. Proposal/fallback RNG streams are method-specific and keyed by stable integer codes; do not use Python `hash()`.
-- G-Set/SNAP use the protocol's equal active wall-clock budget per trajectory. BiqMac uses ten elapsed-time stagnation windows plus a safety cap. Do not compare method-specific round counts as equal compute.
+- G-Set/SNAP use 1,000-second maximums with the combined 10-iteration AND 60-second stagnation policy; their reference CSVs do not trigger early stopping. BiqMac uses its 178-entry official published-optimum registry: stop only the individual method/seed when its incumbent reaches the target within the row tolerance, otherwise stop at 300 seconds. A published reference hit is not an independently audited certificate.
 - EVA convergence requires the objective-window, maximum angular update, unit-norm and stationarity criteria in the README/protocol. A sweep limit is not convergence.
 
 ## Mandatory production GPU policy
