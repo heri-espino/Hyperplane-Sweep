@@ -62,7 +62,7 @@ No definitive full benchmark campaign or journal result is claimed by this sourc
 
 The Windows self-hosted runner is not an administrator. Use the existing user-level Conda environment `hyperplane-sweep`, defined by `environment.yml`. The workflow locates Conda through `scripts/find-conda.bat`, verifies that the environment already exists for the runner service account, aligns it with `conda env update --prefix <existing-prefix> --file environment.yml`, and invokes every Python/project command through `conda run --no-capture-output --prefix <existing-prefix>`.
 
-Do not use `actions/setup-python`, system Python, global pip, administrator privileges, or install a second Python distribution on PCAG103A-13. The workflow fails closed if the Conda installation or environment is not visible to the runner account. It also requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1` before Python starts.
+Do not use `actions/setup-python`, system Python, global pip, administrator privileges, or install a second Python distribution on PCAG103A-13. The current runner provides Windows PowerShell 5.1 but not PowerShell Core, so use `shell: powershell` rather than `shell: pwsh`. The workflow fails closed if the Conda installation or environment is not visible to the runner account. It also requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1` before Python starts.
 
 ## PCAG103A-13 BiqMac pilot
 

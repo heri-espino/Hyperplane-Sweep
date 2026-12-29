@@ -24,7 +24,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 ## Windows self-hosted runner environment
 
 - All Windows self-hosted runner jobs, including PCAG103A-13, must use the existing user-owned Conda environment named `hyperplane-sweep`, defined by `environment.yml`.
-- Locate Conda with `scripts/find-conda.bat` and verify that the named environment exists for the same Windows account under which the Actions runner service is running.
+- Locate Conda with `scripts/find-conda.bat` and verify that the named environment exists for the same Windows account under which the Actions runner service is running. The current PCAG103A-13 runner provides Windows PowerShell 5.1 but not PowerShell Core; use GitHub Actions `shell: powershell`, not `shell: pwsh`.
 - Invoke every Python and project CLI command through `conda run --no-capture-output --prefix <existing-environment-prefix>`. Do not use `actions/setup-python`, system Python, system-wide pip, global package installs, `winget`, or administrative changes on a self-hosted Windows runner. GitHub-hosted Linux validation jobs may use `actions/setup-python`.
 - If the existing environment needs alignment, use `conda env update --prefix <existing-environment-prefix> --file environment.yml`; this updates only that user-owned environment. If Conda or the environment is unavailable, fail closed and ask the owner to provision it with `install.bat` under the runner account. Never install Conda or create a replacement environment from the workflow.
 - Set `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1` before Python starts. Verify at least 32 logical CPUs are available to the runner process; otherwise abort rather than silently changing the protocol thread count.
