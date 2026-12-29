@@ -79,12 +79,11 @@ jobs:
           [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_PREFIX=$envPrefix$([Environment]::NewLine)", $utf8NoBom)
           Write-Host "Using existing Conda environment: $envPrefix"
 
-      - name: Update only the existing Conda environment from environment.yml
+      - name: Prepare the existing Conda environment with CUDA 13.2
         shell: powershell
         run: |
-          $env:CONDA_DEFAULT_CHANNELS = "https://conda.anaconda.org/conda-forge"
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT env update --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX --file environment.yml
-          if ($LASTEXITCODE -ne 0) { throw "Conda environment update failed. No system-level installation was attempted." }
+          & .\scripts\prepare_pcag103a13_conda.ps1 -CondaBat "$env:HYPERPLANE_SWEEP_CONDA_BAT" -EnvironmentPrefix "$env:HYPERPLANE_SWEEP_CONDA_PREFIX"
+          if (-not $?) { throw "PCAG103A-13 Conda environment preparation failed." }
 
       - name: Verify Conda interpreter and project dependencies
         shell: powershell
