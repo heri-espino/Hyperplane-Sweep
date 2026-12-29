@@ -8,7 +8,7 @@ from hyperplane_sweep import Graph, EVAConfig, RoundingConfig, run_rounding
 from hyperplane_sweep.benchmarks.persistence import save_rounding_checkpoint, load_rounding_checkpoint, sha256
 from hyperplane_sweep.benchmarks.runner import run_graph
 from hyperplane_sweep.benchmarks.verification import verify_graph, verify_campaign
-from hyperplane_sweep.benchmarks.registry import GraphRecord
+from hyperplane_sweep.benchmarks.registry import GraphRecord, ROOT
 from hyperplane_sweep.objective import cut_weight
 from hyperplane_sweep.provenance import collect_hardware
 from hyperplane_sweep.rounding import METHODS
@@ -183,6 +183,8 @@ def test_campaign_orchestrator_creates_auditable_run(tmp_path, monkeypatch):
     record = GraphRecord(
         benchmark="gset", dataset_id=1, graph_id=1, name="G1",
         path=str(graph_path), format="gset", raw_sha256=sha256(graph_path),
+        reference_registry_path="data/benchmarks/references/gset-reference-values.csv",
+        reference_registry_sha256=sha256(ROOT / "data/benchmarks/references/gset-reference-values.csv"),
     )
     monkeypatch.setattr(campaign, "resolve_graphs", lambda benchmark, selection: [record])
     import hyperplane_sweep.eva.backend_selection as backend_selection
@@ -216,7 +218,7 @@ def test_campaign_orchestrator_creates_auditable_run(tmp_path, monkeypatch):
     assert result["status"] == "complete", result
     assert result["verification"] == "passed"
     for filename in ("experiment_manifest.json", "dataset_manifest.json", "dataset_registry.csv",
-                     "protocol.yaml", "hardware.json", "environment.json",
+                     "reference_registry.csv", "protocol.yaml", "hardware.json", "environment.json",
                      "environment-lock.txt", "experiment_manifest.sha256",
                      "execution.json", "resource_usage.json", "verification.json", "events.jsonl",
                      "events.jsonl.sha256", "artifact_manifest.json"):
@@ -294,7 +296,9 @@ def test_biqmac_default_dry_run_does_not_require_downloaded_catalog(capsys):
     assert payload["seed_ids"] == list(range(31))
     assert payload["graph_count"] == 178
     assert payload["expected_trajectories"] == 178 * 31 * 6
-    assert payload["stopping_policy"]["regime"] == "time"
+    assert payload["stopping_policy"]["regime"] == "published_optimum_or_time_limit"
+    assert payload["stopping_policy"]["published_reference_hit_is_not_certificate"] is True
+    assert payload["stopping_policy"]["reference_target_tolerance"] == 1e-6
     assert payload["stopping_policy"]["maximum_seconds"] == 300
     assert main(["run", "--benchmark", "biqmac", "--graphs", "all",
                  "--seed-ids", "0,15,30", "--dry-run"]) == 0
