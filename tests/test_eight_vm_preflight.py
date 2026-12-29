@@ -16,7 +16,6 @@ def make_records():
             plans[benchmark] = {
                 "status": "dry_run",
                 "campaign_id": "experiment001",
-                "campaign_identity_sha256": f"{benchmark}-campaign-identity",
                 "source_commit_sha": "a" * 40,
                 "source_working_tree_clean": True,
                 "worker_index": index,
@@ -47,7 +46,10 @@ def make_records():
             },
             "hardware": {
                 "clock": {"ntp_sync_status": "synchronized"},
-                "gpu": {"nvidia_smi": ["NVIDIA test GPU, 12288, 596.86"]},
+                "gpu": {
+                    "nvidia_smi": ["NVIDIA test GPU, 12288, 596.86"],
+                    "cuda_runtime": {"available": True},
+                },
             },
             "software_stack_sha256": "software-stack",
             "preflight_errors": [],
@@ -68,7 +70,7 @@ def validate(records, gset, snap):
     )
 
 
-def test_eight_vm_preflight_accepts_eight_unique_hosts_and_exact_graph_coverage():
+def test_eight_vm_preflight_assigns_stable_host_indices_and_exact_graph_shards():
     records, gset, snap = make_records()
     summary = validate(records, gset, snap)
     assert summary["status"] == "passed"
@@ -76,6 +78,14 @@ def test_eight_vm_preflight_accepts_eight_unique_hosts_and_exact_graph_coverage(
     assert summary["graph_counts"] == {"gset": 71, "snap_dimacs10": 15}
     assert summary["shard_sizes"]["gset"] == [9, 9, 9, 9, 9, 9, 9, 8]
     assert summary["shard_sizes"]["snap_dimacs10"] == [2, 2, 2, 2, 2, 2, 2, 1]
+    assert summary["machine_worker_map"] == {f"vm-{i}": i for i in range(8)}
+
+
+def test_host_to_worker_mapping_is_independent_of_matrix_schedule_order():
+    records, gset, snap = make_records()
+    expected = validate(records, gset, snap)["machine_worker_map"]
+    records.reverse()
+    assert validate(records, gset, snap)["machine_worker_map"] == expected
 
 
 def test_eight_vm_preflight_rejects_duplicate_physical_hosts():

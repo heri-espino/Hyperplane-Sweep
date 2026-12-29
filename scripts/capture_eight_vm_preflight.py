@@ -10,7 +10,7 @@ from hyperplane_sweep.execution.preflight import capture_worker_preflight
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worker-index", type=int, required=True)
+    parser.add_argument("--worker-index", type=int)
     parser.add_argument("--campaign-id", default="experiment001")
     parser.add_argument("--publication-branch", required=True)
     parser.add_argument("--base-branch", required=True)
