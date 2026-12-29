@@ -59,7 +59,7 @@ hyperplane-sweep run --benchmark snap_dimacs10 --graphs amazon,dblp --threads 32
 hyperplane-sweep run --benchmark biqmac --graphs all --threads 32
 ```
 
-The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v5.
+The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v6.
 
 For each graph, the program verifies and loads the graph, solves and audits EVA once, then runs all six rounding methods for each paired seed. It saves complete EVA and rounding traces, final partitions, receipts, event records, checksums and hardware/software metadata. It only marks the graph complete after independent verification passes.
 
@@ -411,9 +411,10 @@ The conjunction prevents a method with very fast iterations from stopping after 
 **Native BiqMac Max-Cut:**
 
 - Maximum active algorithm wall time: **300 seconds per graph/seed/method**.
-- Stop immediately when an explicitly audited certified optimum is reached.
+- Each method/seed stops immediately when its incumbent reaches that graph's published BiqMac optimum within the row-specific absolute tolerance (default 1e-6).
+- Only the matching method/seed stops; all other methods and seeds continue.
 - KMeansNM may stop earlier at a fixed point.
-- A best-known feasible reference is not a certificate and does not trigger early termination.
+- A published optimum hit is recorded as published_optimum_reached, not as an independently audited mathematical certificate. A cut exceeding the target beyond tolerance is a hard reference/objective mismatch.
 
 All methods accept a new incumbent only when the cut improves by more than `1e-8`. The best partition is retained independently of the current candidate state. The final partition is rescored independently on the original graph.
 
@@ -443,13 +444,13 @@ hyperplane-sweep fetch --benchmark biqmac
 - **SNAP/DIMACS10:** 15 graph identities; MatrixMarket files are downloaded and checked against manifest dimensions, with raw and canonical SHA-256 recorded. EVA rank is exactly 100.
 - **BiqMac:** 178 native weighted Max-Cut instances. The native Mac archive is used, not the Biq QUBO formulation. Signed and real-valued edge weights are retained. The archive audit verifies members and parsing; it does not certify optimum values.
 
-Reference cuts are classified as certified optimum, best-known feasible, unavailable or unverified. Only an audited certificate can trigger certified-optimum stopping.
+Reference values retain distinct classifications: certified optimum, published optimum, best-known feasible, unavailable or unverified. A BiqMac published optimum can trigger only the separate published_optimum_reached stop reason; it is never labelled as an independently audited certificate. G-Set and SNAP references are descriptive and do not trigger early stopping.
 
 ## 8. Results, provenance and verification
 
 Each campaign records:
 
-- `experiment_manifest.json`, `protocol.yaml` and `dataset_manifest.json` (plus a frozen `dataset_registry.csv` when applicable): exact protocol/configuration/source identity, selected graph records, source URLs, raw hashes and registry snapshot;
+- `experiment_manifest.json`, `protocol.yaml` and `dataset_manifest.json` (plus frozen `dataset_registry.csv` and `reference_registry.csv` snapshots): exact protocol/configuration/source identity, selected graph records, source URLs, raw hashes and registry checksums;
 - `hardware.json` / `hardware_final.json`: CPU model, core counts, RAM, GPU/VRAM, driver, platform and storage inventory;
 - `environment.json` and `environment-lock.txt`: Python/dependency versions, exact `pip freeze`, BLAS/threadpool details, Git state and source fingerprint;
 - `resource_usage.json`: sampled peak process RSS, system memory availability, CPU utilization, system-wide NVIDIA GPU utilization and VRAM observations;
