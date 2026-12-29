@@ -1,0 +1,37 @@
+{
+  "initial_cut": 510.0,
+  "initial_normal_sha256": "586f110939ad943a07d5b4c06cb22faab287a04f17c56697db3bc4f753a88e7d",
+  "initial_partition_sha256": "0eda573a4b5edbdb3166be5e824e6ab48d9a698da225b1d1d06fedc242ce4f46",
+  "method_execution_order": [
+    "gw",
+    "phs96",
+    "kmeans_nm",
+    "hs",
+    "chs",
+    "phs32"
+  ],
+  "method_rng_rule": "separate deterministic proposal/fallback streams keyed by method code",
+  "pairing_rule": "same initial normal and partition for all six methods",
+  "seed_id": 7,
+  "seed_identity": {
+    "algorithm": "PCG64",
+    "dataset_id": 1,
+    "factor_start": 0,
+    "fallback_stream": 3,
+    "graph_id": 12,
+    "initial_entropy": [
+      2026,
+      1,
+      12,
+      0,
+      7,
+      1,
+      0
+    ],
+    "initial_stream": 1,
+    "master_seed": 2026,
+    "order_stream": 4,
+    "proposal_stream": 2,
+    "seed_id": 7
+  }
+}
