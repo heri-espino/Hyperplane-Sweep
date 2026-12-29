@@ -46,9 +46,18 @@ def graph_result_path(benchmark: str, campaign_id: str, graph_id: int, name: str
 
 def gset_integration_paths(benchmark, campaign_id, name):
     """One approved integration experiment; graph-specific runtime receipts."""
-    if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005", "experiment006") or not re.fullmatch(r"G(?:[1-9]|10)", name):
-        raise ValueError("Descriptive layout is reserved for approved G-Set G1-G10 trials")
-    root = "experiments/gset" if campaign_id == "experiment004" else "experiments/gset/iterations1000-patience100-seeds31"
+    if campaign_id == "experiment007":
+        if benchmark == "gset" and re.fullmatch(r"G(?:[1-9]|[1-5][0-9]|6[0-7]|70|72|77|81)", name):
+            pass
+        elif benchmark == "snap_dimacs10" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", name):
+            pass
+        else:
+            raise ValueError("Invalid full-cohort graph path")
+        root = f"experiments/{benchmark}/iterations1000-patience100-seeds31"
+    else:
+        if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005", "experiment006") or not re.fullmatch(r"G(?:[1-9]|10)", name):
+            raise ValueError("Descriptive layout is reserved for approved benchmark trials")
+        root = "experiments/gset" if campaign_id == "experiment004" else "experiments/gset/iterations1000-patience100-seeds31"
     return f"{root}/_provenance/{name}.json", f"{root}/{name}"
 
 
@@ -350,12 +359,12 @@ class GitHubPublisher:
         """
         target, receipt_path = _safe_relative(target), _safe_relative(receipt_path)
         expected_receipt, expected_target = gset_integration_paths(
-            "gset", "experiment006", PurePosixPath(target).name)
+            "gset", campaign_doc.get("campaign_id", "experiment006"), PurePosixPath(target).name)
         if (receipt_path, target) != (expected_receipt, expected_target):
             raise PublicationError("Graph revision is restricted to approved G-Set trial paths")
         bundle = Path(bundle_dir).resolve()
         marker = json.loads((bundle / "COMPLETED.json").read_text(encoding="utf-8"))
-        if marker.get("campaign_id") != "experiment006" or marker.get("campaign_identity_sha256") != campaign_doc.get("campaign_identity_sha256"):
+        if marker.get("campaign_id") not in ("experiment006", "experiment007") or marker.get("campaign_identity_sha256") != campaign_doc.get("campaign_identity_sha256"):
             raise PublicationError("Revision campaign/graph identity mismatch")
         if campaign_doc.get("extension", {}).get("parent_commit") != parent_commit:
             raise PublicationError("Revision lacks its exact parent commit")

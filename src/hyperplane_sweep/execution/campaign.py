@@ -309,7 +309,7 @@ def run_campaign(args):
     else:
         if args.seeds < 1 or args.seeds > protocol_seed_count:
             raise ValueError(
-                f"Requested {args.seeds} seeds; protocol-v9 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
+                f"Requested {args.seeds} seeds; protocol-v10 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
                 "A larger cohort requires a separately reviewed protocol version."
             )
         seed_ids = list(range(args.seeds))

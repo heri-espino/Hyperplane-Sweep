@@ -1,6 +1,6 @@
-# Active G-Set protocol v9 for Hyperplane-Sweep 0.8.1.dev0.
-protocol_id: hyperplane-sweep-protocol-v9
-status: gset_extendable_31_seed_gw_iteration_limit
+# Active G-Set/SNAP protocol v10 for Hyperplane-Sweep 0.8.1.dev0.
+protocol_id: hyperplane-sweep-protocol-v10
+status: gset_snap_full_31_seed_common_stopping
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -83,8 +83,9 @@ rounding:
     allow_monotone_budget_extensions: true
   snap_dimacs10:
     regime: patience
-    iteration_patience: 10
-    max_iterations: 500000
+    iteration_patience: 100
+    max_iterations: 1000
+    gw_patience_enabled: false
   biqmac:
     regime: time
     max_wall_seconds: 300

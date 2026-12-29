@@ -242,7 +242,8 @@ def run_worker(args):
     if getattr(args, "gset_integration", False):
         expected = {"experiment004": ("hyperplane-sweep-protocol-v7", [0]),
                     "experiment005": ("hyperplane-sweep-protocol-v8", list(range(31))),
-                    "experiment006": ("hyperplane-sweep-protocol-v9", list(range(31)))}
+                    "experiment006": ("hyperplane-sweep-protocol-v9", list(range(31))),
+                    "experiment007": ("hyperplane-sweep-protocol-v10", list(range(31)))}
         expected_protocol, expected_seeds = expected.get(args.campaign_id, (None, None))
         if (len(records) != 1 or len(assigned) != 1 or seed_ids != expected_seeds
                 or protocol["protocol_id"] != expected_protocol
@@ -250,6 +251,9 @@ def run_worker(args):
                 or int(args.master_seed) != 2026 or int(args.threads) != 32):
             raise ValueError("Descriptive G-Set trials require their frozen protocol, exact seeds, one bundled graph, index 0, master 2026 and 32 threads")
         receipt_path, integration_target = gset_integration_paths(args.benchmark, args.campaign_id, assigned[0].name)
+        if args.campaign_id == "experiment007" and not args.dry_run:
+            from .full_campaign import validate_reference_runtime
+            validate_reference_runtime(campaign_doc)
         campaign_path = Path(receipt_path)
     else:
         campaign_path = Path("results") / args.benchmark / args.campaign_id / "campaign.json"

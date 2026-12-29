@@ -11,8 +11,8 @@ def test_gset_and_snap_protocols_use_iteration_only_stopping():
     for benchmark in ("gset", "snap_dimacs10"):
         spec = protocol["rounding"][benchmark]
         assert spec["regime"] == "patience"
-        assert spec["iteration_patience"] == (100 if benchmark == "gset" else 10)
-        assert spec["max_iterations"] == (1000 if benchmark == "gset" else 500000)
+        assert spec["iteration_patience"] == 100
+        assert spec["max_iterations"] == 1000
         assert "max_wall_seconds" not in spec
         assert "patience_seconds" not in spec
 
@@ -28,8 +28,8 @@ def test_campaign_config_uses_protocol_stopping_regime():
     for benchmark in ("gset", "snap_dimacs10"):
         _, rounding = _build_configs(benchmark, args, protocol)
         assert rounding.regime == "patience"
-        assert rounding.iteration_patience == (100 if benchmark == "gset" else 10)
-        assert rounding.max_rounds == (1000 if benchmark == "gset" else 500000)
+        assert rounding.iteration_patience == 100
+        assert rounding.max_rounds == 1000
 
 
 def test_iteration_only_regime_ignores_wall_clock_budget():
@@ -58,7 +58,7 @@ def test_iteration_only_regime_ignores_wall_clock_budget():
     assert receipt["rounds"] == 1
     assert len(trace["iteration"]) == 2
 
-def test_gset_gw_ignores_patience_but_snap_retains_it():
+def test_gset_and_snap_gw_ignore_patience():
     protocol, _ = _protocol_document()
     assert protocol["rounding"]["gset"]["gw_patience_enabled"] is False
-    assert protocol["rounding"]["snap_dimacs10"].get("gw_patience_enabled", True) is True
+    assert protocol["rounding"]["snap_dimacs10"].get("gw_patience_enabled", True) is False

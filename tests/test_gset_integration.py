@@ -13,7 +13,9 @@ def test_integration_paths():
         "experiments/gset/iterations1000-patience100-seeds31/_provenance/G1.json",
         "experiments/gset/iterations1000-patience100-seeds31/G1")
     assert gset_integration_paths("gset", "experiment006", "G1") == gset_integration_paths("gset", "experiment005", "G1")
-    for args in [("snap_dimacs10", "experiment004", "G1"),
+    assert gset_integration_paths("gset", "experiment007", "G81")[1].endswith("/G81")
+    assert gset_integration_paths("snap_dimacs10", "experiment007", "amazon")[1] == "experiments/snap_dimacs10/iterations1000-patience100-seeds31/amazon"
+    for args in [("gset", "experiment007", "G68"), ("snap_dimacs10", "experiment004", "G1"),
                  ("gset", "experiment002", "G1"),
                  ("gset", "experiment004", "../G1")]:
         with pytest.raises(ValueError):

@@ -220,10 +220,10 @@ def extend_gset_graph(args):
     if len(records) != 1:
         raise ValueError("Select one graph per continuation command")
     record = records[0]
-    receipt_path, target = gset_integration_paths("gset", "experiment006", record.name)
+    receipt_path, target = gset_integration_paths("gset", "experiment007", record.name)
     protocol, protocol_raw = _protocol_document()
-    if protocol["protocol_id"] != "hyperplane-sweep-protocol-v9":
-        raise ValueError("Continuation requires protocol v9")
+    if protocol["protocol_id"] != "hyperplane-sweep-protocol-v10":
+        raise ValueError("Continuation requires protocol v10")
     source = _git_source_state(ROOT)
     if not source["commit"] or source["working_tree_clean"] is not True:
         raise ValueError("Use the clean, pinned source checkout")
@@ -404,7 +404,7 @@ def extend_gset_graph(args):
         campaign = {k: v for k, v in old_campaign.items()
                     if k not in ("created_at_utc", "campaign_identity_sha256")}
         campaign.update({
-            "campaign_id": "experiment006", "protocol_id": protocol["protocol_id"],
+            "campaign_id": "experiment007", "protocol_id": protocol["protocol_id"],
             "protocol_sha256": protocol_sha, "source_commit_sha": source["commit"],
             "source_fingerprint_sha256": source_fingerprint(), "source_working_tree_clean": True,
             "rounding_config": asdict(replace(previous_config, max_rounds=max_iterations,
@@ -421,7 +421,7 @@ def extend_gset_graph(args):
             list(range(31)), identity["master_seed"], list(METHODS))
         worker = read_json(root / "worker.json")
         bundle = stage / "publish"
-        build_graph_bundle(stage, "graph", bundle, campaign_id="experiment006",
+        build_graph_bundle(stage, "graph", bundle, campaign_id="experiment007",
                            worker_id=worker["worker_id"], worker_index=worker["worker_index"],
                            worker_count=worker["worker_count"],
                            verification={**verification, "extension": extension},
