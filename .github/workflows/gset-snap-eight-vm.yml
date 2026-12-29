@@ -35,14 +35,14 @@ concurrency:
 jobs:
   preflight:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preflight-gset-snap-8vm]') || contains(github.event.head_commit.message, '[run-gset-snap-8vm]') }}
-    name: Preflight VM ${{ matrix.worker_index }}
+    name: Preflight runner slot ${{ matrix.preflight_slot }}
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 8
       matrix:
-        worker_index: [0, 1, 2, 3, 4, 5, 6, 7]
+        preflight_slot: [0, 1, 2, 3, 4, 5, 6, 7]
     env:
       NUMBA_NUM_THREADS: "32"
       OPENBLAS_NUM_THREADS: "1"
@@ -51,7 +51,7 @@ jobs:
       CAMPAIGN_ID: ${{ inputs.campaign_id || 'experiment001' }}
       PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
       BASE_BRANCH: ${{ github.ref_name }}
-      WORKER_INDEX: ${{ matrix.worker_index }}
+      PREFLIGHT_SLOT: ${{ matrix.preflight_slot }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,16 +88,16 @@ jobs:
           RUNNER_NAME: ${{ runner.name }}
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP "preflight-$env:WORKER_INDEX.json"
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/capture_eight_vm_preflight.py --worker-index $env:WORKER_INDEX --campaign-id $env:CAMPAIGN_ID --publication-branch $env:PUBLICATION_BRANCH --base-branch $env:BASE_BRANCH --expected-source-sha $env:GITHUB_SHA --output $output
+          $output = Join-Path $env:RUNNER_TEMP "preflight-$env:PREFLIGHT_SLOT.json"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/capture_eight_vm_preflight.py --campaign-id $env:CAMPAIGN_ID --publication-branch $env:PUBLICATION_BRANCH --base-branch $env:BASE_BRANCH --expected-source-sha $env:GITHUB_SHA --output $output
           if ($LASTEXITCODE -ne 0) { Write-Warning "This VM did not pass preflight; its receipt is retained for the aggregate gate." }
 
       - name: Upload this VM's preflight receipt
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vm-preflight-${{ matrix.worker_index }}
-          path: ${{ runner.temp }}\preflight-${{ matrix.worker_index }}.json
+          name: vm-preflight-${{ matrix.preflight_slot }}
+          path: ${{ runner.temp }}\preflight-${{ matrix.preflight_slot }}.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -110,9 +110,7 @@ jobs:
       contents: read
     outputs:
       software_stack_sha256: ${{ steps.validate.outputs.software_stack_sha256 }}
-      machine_ids_json: ${{ steps.validate.outputs.machine_ids_json }}
-      gset_campaign_identity: ${{ steps.validate.outputs.gset_campaign_identity }}
-      snap_campaign_identity: ${{ steps.validate.outputs.snap_campaign_identity }}
+      machine_worker_map_json: ${{ steps.validate.outputs.machine_worker_map_json }}
     env:
       CAMPAIGN_ID: ${{ inputs.campaign_id || 'experiment001' }}
       PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
@@ -146,9 +144,7 @@ jobs:
               summary = json.load(stream)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("software_stack_sha256=" + summary["software_stack_sha256"] + "\n")
-              output.write("machine_ids_json=" + json.dumps(summary["machine_ids"], separators=(",", ":")) + "\n")
-              output.write("gset_campaign_identity=" + summary["campaign_identity_sha256"]["gset"] + "\n")
-              output.write("snap_campaign_identity=" + summary["campaign_identity_sha256"]["snap_dimacs10"] + "\n")
+              output.write("machine_worker_map_json=" + json.dumps(summary["machine_worker_map"], separators=(",", ":")) + "\n")
           PY
 
   tag-source:
@@ -189,14 +185,14 @@ jobs:
   workers:
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'run') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-gset-snap-8vm]')) }}
     needs: [preflight-gate, tag-source]
-    name: G-Set and SNAP worker ${{ matrix.worker_index }}
+    name: G-Set and SNAP worker slot ${{ matrix.runner_slot }}
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 8
       matrix:
-        worker_index: [0, 1, 2, 3, 4, 5, 6, 7]
+        runner_slot: [0, 1, 2, 3, 4, 5, 6, 7]
     permissions:
       contents: write
     env:
@@ -207,12 +203,10 @@ jobs:
       CAMPAIGN_ID: ${{ inputs.campaign_id || 'experiment001' }}
       PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
       BASE_BRANCH: ${{ github.ref_name }}
-      WORKER_INDEX: ${{ matrix.worker_index }}
+      RUNNER_SLOT: ${{ matrix.runner_slot }}
       MAX_GRAPHS_PER_VM: ${{ inputs.max_graphs_per_vm || 1 }}
       EXPECTED_SOFTWARE_STACK_SHA256: ${{ needs.preflight-gate.outputs.software_stack_sha256 }}
-      EXPECTED_MACHINE_IDS_JSON: ${{ needs.preflight-gate.outputs.machine_ids_json }}
-      EXPECTED_GSET_CAMPAIGN_IDENTITY: ${{ needs.preflight-gate.outputs.gset_campaign_identity }}
-      EXPECTED_SNAP_CAMPAIGN_IDENTITY: ${{ needs.preflight-gate.outputs.snap_campaign_identity }}
+      EXPECTED_MACHINE_WORKER_MAP_JSON: ${{ needs.preflight-gate.outputs.machine_worker_map_json }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -247,15 +241,18 @@ jobs:
           RUNNER_NAME: ${{ runner.name }}
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP "worker-preflight-$env:WORKER_INDEX.json"
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/capture_eight_vm_preflight.py --worker-index $env:WORKER_INDEX --campaign-id $env:CAMPAIGN_ID --publication-branch $env:PUBLICATION_BRANCH --base-branch $env:BASE_BRANCH --expected-source-sha $env:GITHUB_SHA --output $output
-          if ($LASTEXITCODE -ne 0) { throw "The execution VM did not pass the same physical CUDA/CPU/NTP/environment preflight." }
+          $machineMap = ConvertFrom-Json $env:EXPECTED_MACHINE_WORKER_MAP_JSON
+          $mappingEntry = $machineMap.PSObject.Properties | Where-Object { $_.Name -ieq $env:COMPUTERNAME } | Select-Object -First 1
+          if (-not $mappingEntry) { throw "This runner host was not part of the eight-host preflight set." }
+          $workerIndex = [int]$mappingEntry.Value
+          $output = Join-Path $env:RUNNER_TEMP "worker-preflight-$workerIndex.json"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/capture_eight_vm_preflight.py --worker-index $workerIndex --campaign-id $env:CAMPAIGN_ID --publication-branch $env:PUBLICATION_BRANCH --base-branch $env:BASE_BRANCH --expected-source-sha $env:GITHUB_SHA --output $output
+          if ($LASTEXITCODE -ne 0) { throw "The execution VM did not pass the same physical CUDA/CPU/NTP/environment and shard preflight." }
           $record = Get-Content -LiteralPath $output -Raw | ConvertFrom-Json
-          $allowedMachines = ConvertFrom-Json $env:EXPECTED_MACHINE_IDS_JSON
-          if ($allowedMachines -notcontains $record.machine_id) { throw "This runner host was not part of the eight-host preflight set." }
+          if ($record.machine_id -ine $env:COMPUTERNAME) { throw "The preflight machine identity does not match this runner." }
           if ($record.software_stack_sha256 -ne $env:EXPECTED_SOFTWARE_STACK_SHA256) { throw "The execution VM's Conda/Python/CUDA software stack differs from the validated eight-host stack." }
-          if ($record.plans.gset.campaign_identity_sha256 -ne $env:EXPECTED_GSET_CAMPAIGN_IDENTITY) { throw "G-Set campaign identity changed after preflight." }
-          if ($record.plans.snap_dimacs10.campaign_identity_sha256 -ne $env:EXPECTED_SNAP_CAMPAIGN_IDENTITY) { throw "SNAP campaign identity changed after preflight." }
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "WORKER_INDEX=$workerIndex" + [Environment]::NewLine, $utf8)
 
       - name: Run this VM's bounded G-Set shard
         shell: powershell
@@ -289,7 +286,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: vm-worker-${{ matrix.worker_index }}
+          name: vm-worker-${{ matrix.runner_slot }}
           path: |
             ${{ runner.temp }}\gset-worker.json
             ${{ runner.temp }}\snap-worker.json
