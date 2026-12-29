@@ -90,6 +90,7 @@ Normal shutdown resumes from local atomic checkpoints. If local storage is lost,
 
 ## Workflows and validation
 
+- The G-Set pilot workflow accepts a same-repository pull request targeting `feature/biqmac-published-optimum-stopping`; it checks out the PR head SHA (not the synthetic merge commit). The PR is a draft execution vehicle only and must not be merged without explicit authorization.
 - `.github/workflows/gset-pcag103a13-pilot.yml` is the new manual/commit-gated G1 seed-0 pilot. It targets PCAG103A-13 and publishes to `main`.
 - The existing BiqMac pilot workflow is not authorized for this campaign; do not use the `[run-biqmac-pilot]` token.
 - The previous CPU validation run on the active feature branch passed 62 tests and `compileall` (Actions run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978)). This is software validation only, not physical-GPU or scientific evidence.
