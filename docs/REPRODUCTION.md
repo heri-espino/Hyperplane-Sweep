@@ -99,7 +99,7 @@ A graph is durable only after its atomic commit has been pushed, fetched back an
 ```powershell
 hyperplane-sweep remote-status --benchmark gset --campaign-id experiment002 --graphs all
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1
-hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --recompute-eva
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1 --recompute-eva
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --replay
 ```
 

@@ -60,8 +60,6 @@ def _stable_environment_fingerprint(environment):
         "conda_explicit_lock_sha256": environment.get("conda_explicit_lock_sha256"),
         "project_file_sha256": environment.get("project_file_sha256"),
         "runtime": environment.get("runtime"),
-        "git": environment.get("git"),
-        "source_fingerprint_sha256": environment.get("source_fingerprint_sha256"),
     }
     return _sha256_bytes(json.dumps(stable, sort_keys=True, separators=(",", ":")).encode())
 
@@ -309,7 +307,7 @@ def run_campaign(args):
     else:
         if args.seeds < 1 or args.seeds > protocol_seed_count:
             raise ValueError(
-                f"Requested {args.seeds} seeds; protocol-v5 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
+                f"Requested {args.seeds} seeds; protocol-v7 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
                 "A larger cohort requires a separately reviewed protocol version."
             )
         seed_ids = list(range(args.seeds))

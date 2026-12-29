@@ -19,10 +19,11 @@ The system enforces these invariants:
 
 ## 2. Campaign identity
 
-Use one sequential campaign ID for all eight VMs, for example `experiment001`. The same ID is scoped under each benchmark path:
+Use one sequential campaign ID for all eight VMs running a given benchmark. Campaign IDs are benchmark-scoped: G-Set pilot `experiment001`, full G-Set `experiment002`, and SNAP its own sequence.
 
 ```text
 results/gset/experiment001/ # one-graph seed-0 pilot
+results/gset/experiment002/ # full 71-graph, 31-seed campaign # one-graph seed-0 pilot
 results/gset/experiment002/ # full 71-graph, 31-seed campaign
 results/snap_dimacs10/experiment001/
 ```
@@ -130,7 +131,7 @@ Use a GitHub credential helper or SSH key with least-privilege repository Conten
 hyperplane-sweep remote-status --benchmark gset --campaign-id experiment002 --graphs all
 
 # Verify artifact hashes, input graph, seeds, all partitions and scores
-hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1
+hyperplane-sweep verify-published --benchmark gset --campaign-id experiment002 --graph G1
 
 # Re-solve EVA and compare factor/objective/projection evidence
 hyperplane-sweep verify-published --benchmark gset --campaign-id experiment001 --graph G1 --recompute-eva

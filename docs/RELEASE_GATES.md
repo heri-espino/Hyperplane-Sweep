@@ -1,4 +1,6 @@
-# Release gates — Hyperplane-Sweep 0.8.1.dev0
+# Release gates
+
+**Current campaign scope:** the first pilot is G-Set G1, seed ID 0, on PCAG103A-13. The distributed campaign is G-Set/SNAP only and uses eight workers. BiqMac is excluded from this pilot and its results. — Hyperplane-Sweep 0.8.1.dev0
 
 An implemented feature or passing software test does not by itself close a scientific, hardware or publication release gate. Every gate requires retained evidence. Production EVA is CUDA-only: there is no CPU fallback.
 

@@ -119,7 +119,7 @@ Native BiqMac Max-Cut (retained separately; excluded from the current G-Set/SNAP
 - Record the stop reason as published_optimum_reached. This is a hit on a published benchmark target, not an independently generated mathematical certificate.
 - If the computed cut exceeds the published value by more than tolerance, fail the trajectory as a graph/reference/objective-convention mismatch. Do not silently treat an exceeded target as a successful hit.
 
-All policies are checked at completed iteration boundaries. The last completed iteration may cause a small time-cap overshoot; it is recorded rather than hidden. The incumbent changes only when a cut improves by more than `1e-8`.
+G-Set/SNAP iteration-patience decisions are checked at completed native-iteration boundaries and are independent of elapsed time. The separate BiqMac time-cap policy records any last-iteration overshoot. The incumbent changes only when a cut improves by more than `1e-8`.
 
 ## 6. Timing semantics and telemetry
 
