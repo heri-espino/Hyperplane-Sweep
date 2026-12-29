@@ -2,7 +2,7 @@
 
 ## Repository-first workflow
 
-Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v6 and its reference-target policy; do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
+Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v7. Do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
 
 ## Canonical scientific protocol
 
@@ -10,7 +10,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - One EVA factor is solved per graph and shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
 - G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. Never silently change rank or precision.
 - All six methods share each seed's initial normal and partition. Proposal/fallback RNG streams are method-specific and keyed by stable integer codes; do not use Python `hash()`.
-- G-Set/SNAP use 1,000-second maximums with the combined 10-iteration AND 60-second stagnation policy; their reference CSVs do not trigger early stopping. BiqMac uses its 178-entry official published-optimum registry: stop only the individual method/seed when its incumbent reaches the target within the row tolerance, otherwise stop at 300 seconds. A published reference hit is not an independently audited certificate.
+- G-Set/SNAP protocol v7 uses iteration-only stopping: 10 consecutive non-improving native iterations for GW/HS/CHS/PHS32/PHS96, KMeansNM fixed point, and a 500,000-iteration ceiling. Wall time is measured but never determines scientific stopping. BiqMac retains its separate 178-entry published-optimum/300-second policy and is excluded from the current G-Set/SNAP campaign.
 - EVA convergence requires the objective-window, maximum angular update, unit-norm and stationarity criteria in the README/protocol. A sweep limit is not convergence.
 
 ## Mandatory production GPU policy
@@ -29,11 +29,11 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - If the existing environment needs alignment, use `conda env update --prefix <existing-environment-prefix> --file environment.yml`; this updates only that user-owned environment. PCAG103A-13 additionally uses `environment.pcag103a13.yml` and `scripts/prepare_pcag103a13_conda.ps1` to install Conda-managed `numba-cuda=0.30.4` and `cuda-version=13.2` in the same existing environment. CUDA runtime/toolkit libraries may be installed inside that environment, but the NVIDIA display/compute driver is system-level and cannot be installed by Conda. Verify the driver before attempting CUDA initialization. If Conda or the environment is unavailable, fail closed and ask the owner to provision it with `install.bat` under the runner account. Never install Conda, replace the NVIDIA driver, or create a replacement environment from the workflow.
 - Set `NUMBA_NUM_THREADS=32`, `OPENBLAS_NUM_THREADS=1`, and `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1` before Python starts on Windows Conda runners. Verify at least 32 logical CPUs are available to the runner process; otherwise abort rather than silently changing the protocol thread count.
 
-## Six-VM execution and durable results
+## Eight-VM execution and durable results
 
 - Use `hyperplane-sweep worker` for distributed campaigns. Commit and tag the exact source/protocol first; workers require a clean Git working tree and bind the exact source commit into campaign identity.
-- All six VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, publication repository and branch. Only worker ID and worker index differ.
-- Default assignment is deterministic registry-order round robin over six workers. A graph is completed on one worker from EVA through all six methods.
+- All eight VMs must use the same source commit, campaign ID, benchmark/graph selection, seed IDs, master seed, thread count, CUDA policy, hardware fingerprint, software/Conda lock, publication repository and branch. Only worker ID and worker index differ.
+- Default assignment is deterministic registry-order round robin over eight workers. A graph is completed on one worker from EVA through all six methods.
 - GitHub is the durable source of truth for completed graphs. Each complete, independently verified graph is published in one atomic ordinary-Git commit under `results/<benchmark>/<campaign-id>/graphs/<graph>/`.
 - A graph is durable only after `COMPLETED.json` and the artifact SHA-256 manifest have been fetched back and verified. Never mark a local-only result as durable.
 - Ordinary shutdown resumes from worker-local checkpoints. A full local-storage reset skips graphs already committed to GitHub and recomputes only unfinished graphs from EVA. Do not claim recovery of unpublished partial work after its only local checkpoint has been erased.
@@ -57,3 +57,11 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - Create numbered experiment records only for actual approved experiments. Do not store package-development history in `experiments/` or `results/`.
 - Run the complete test suite and record the exact command, environment and result. Do not invent validation results.
 - Respect existing branches, PRs and concurrent agents. Never merge without authorization. Commit/push only when explicitly requested and access is available.
+
+
+## Deterministic G-Set/SNAP protocol v7
+
+- Exactly eight workers are required. Worker count is part of the protocol and campaign identity.
+- The shared campaign identity includes stable hardware and software fingerprints. All eight VMs must match CPU/GPU identity, GPU driver/compute capability, Python/package inventory and explicit Conda package lock. A mismatch is a hard failure.
+- Windows CUDA imports must register the active Conda DLL directories with `configure_conda_dll_search()` before importing Numba CUDA. Preserve the existing user-owned Conda environment and invoke every Python/CLI command through `conda run`.
+- See `docs/DETERMINISM_CONTRACT.md` for the full scientific and operational contract.

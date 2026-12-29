@@ -65,7 +65,7 @@ For each graph, the program verifies and loads the graph, solves and audits EVA 
 
 ### Six-VM distributed execution
 
-For the definitive campaigns, use the `worker` command. Each of the six VMs receives a stable worker index from `0` through `5`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
+For the definitive campaigns, use the `worker` command. Each of the six VMs receives a stable worker index from `0` through `7`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
 
 First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all six VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
 

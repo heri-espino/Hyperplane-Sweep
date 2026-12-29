@@ -1,79 +1,111 @@
-# Handoff — Hyperplane-Sweep 0.8.1.dev0
+# Handoff — Hyperplane-Sweep deterministic G-Set/SNAP campaign
 
-**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v6`)
+**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v7`)
+
+## Current objective and scope
+
+The immediate task is a physical-GPU integration pilot on PCAG103A-13:
+
+- Benchmark: G-Set.
+- Graph: G1 only.
+- Rounding seed ID: 0 only (the canonical full cohort remains IDs 0–30).
+- Methods: GW, KMeansNM, HS, CHS, PHS32 and PHS96.
+- One EVA factor per graph, shared by all six methods.
+- Publication target: repository `main`, one atomic commit for the complete graph bundle.
+- BiqMac is explicitly excluded from this pilot and from the current G-Set/SNAP campaign. Its registry and separate implementation remain in the repository but must not be invoked.
+
+The pilot is `results/gset/experiment001/`. It is an infrastructure/reproducibility test, not a statistical cohort. After it passes, the full G-Set campaign uses `experiment002` (all 71 graphs, seeds 0–30). SNAP/DIMACS10 has its own benchmark-scoped campaign ID and uses rank 100.
 
 ## Canonical scientific design
 
-- Rounding seed IDs are exactly `0..30` (31 paired starts); master seed 2026 is a separate PCG64 `SeedSequence` root.
-- One EVA factor per graph is shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
-- G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100.
-- EVA uses float32 factor storage and float64 local-field/objective accumulation. Production EVA requires physical CUDA; no CPU fallback exists.
-- G-Set/SNAP: 1,000-second active wall-clock maximum; non-KMeans methods stop only after both 10 non-improving native iterations and 60 seconds without improvement. KMeansNM stops at a fixed point.
-- BiqMac: 178 published optimum targets are loaded from the official library registry. Each method/seed stops immediately when its own incumbent reaches its published target within 1e-6; otherwise it stops at 300 active wall-clock seconds. A hit is recorded as published_optimum_reached, not as an independently audited certificate. KMeansNM retains its fixed-point stop. A target exceedance beyond tolerance is a hard reference/objective mismatch.
-- Iteration semantics are method-native: GW one sampled hyperplane; KMeansNM one Lloyd update; HS/CHS one complete arc sweep; PHS32 one batch of 32; PHS96 one batch of 96.
+- Master seed: 2026, separate from seed IDs.
+- Rounding seed IDs: exactly 0–30 for definitive experiments.
+- Random streams: NumPy PCG64 with stable SeedSequence entropy
+  `(master_seed, dataset_id, graph_id, factor_start, seed_id, stream_id, method_code)`.
+- Python's process-randomized `hash()` is forbidden.
+- EVA initialization uses its dedicated factor stream; paired rounding starts share the same seed-specific initial normal and partition. Proposal/fallback streams are method-specific.
+- G-Set rank: `min(n, ceil(sqrt(2*(n+1))) )`.
+- SNAP/DIMACS10 rank: exactly 100.
+- EVA factor storage: float32; local-field/objective accumulation: float64.
+- Production EVA requires physical NVIDIA CUDA. No CPU fallback, simulator, hybrid EVA, rank reduction or precision reduction.
+- Rounding uses 32 CPU workers and one BLAS thread.
+- PHS32 is one 32-candidate batch; PHS96 is three waves of 32. Candidate results are reduced in proposal order, not thread-completion order.
 
-## CUDA EVA and CPU rounding
+### G-Set/SNAP stopping policy (protocol v7)
 
-- Production EVA requires a physical NVIDIA CUDA device. There is no `auto` backend, CPU fallback, hybrid EVA, rank reduction or precision reduction.
-- CUDA event timing is recorded per EVA sweep for device work during color updates. EVA wall time, process CPU time and CUDA event time are distinct and must not be added together.
-- Rounding is CPU-based. The canonical worker count is 32 logical processors, set with `--threads 32` and `NUMBA_NUM_THREADS=32` before Python starts.
-- PHS32 uses a persistent 32-worker `ThreadPoolExecutor` for 32 independent candidate arcs. PHS96 uses the same 32 workers in three waves of 32 candidates. The Numba arc kernel releases the GIL.
-- CPU-seconds use process-wide `time.process_time_ns()` and include threads in this process. Wall seconds use `time.perf_counter_ns()`. Direct per-iteration timings are recorded separately from cumulative active totals, which include inter-iteration orchestration.
+- GW, HS, CHS, PHS32 and PHS96 stop after 10 consecutive native iterations without incumbent improvement.
+- KMeansNM stops at a fixed point.
+- Maximum native iterations: 500,000.
+- Wall-clock time is measured for performance analysis but never determines scientific stopping.
+- A GitHub Actions timeout or VM shutdown is an interruption, not a completed trajectory.
 
-## Six-VM execution
+Any scientific setting change requires a new protocol version and sequential experiment ID. Stopping override flags are forbidden for G-Set/SNAP protocol v7.
 
-All six VMs check out the same clean, tagged source commit. Only worker ID and worker index differ. Every worker must use the same `--threads 32`, campaign identity, benchmark, graph selection, seeds, master seed, stopping policy and source commit.
+## Eight-VM execution
 
-Example VM 01:
+The protocol requires exactly eight workers. Graph registry position (j) is assigned to worker (j \bmod 8):
 
-```powershell
-$env:NUMBA_NUM_THREADS = "32"
-hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
-  --graphs all --worker-id PCAG103A-13 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
-```
+- G1 is position 0: worker index 0 (PCAG103A-13).
+- G31 is position 30: worker index 6 (for example, PCAG103A-15).
 
-Repeat the same command after an ordinary shutdown. Local checkpoints resume the active graph. After complete local-storage loss, the worker skips graph bundles already committed to GitHub and recomputes unfinished graphs from EVA.
+Each worker completes a graph end-to-end: verify input, solve EVA once, execute the selected seeds and all six methods, independently verify, then publish. Only worker ID and worker index differ between machines.
 
-## Publication contract
+All eight workers must use the same source commit, protocol, campaign identity, graph registry/selection, seeds, master seed, thread count, GPU/driver/compute capability, software package inventory and explicit Conda package lock. A mismatch is a hard failure; do not weaken fingerprint checks to admit a heterogeneous worker.
 
-Each verified complete graph is one immutable atomic Git commit under `results/<benchmark>/<campaign-id>/graphs/<graph>/`. GitHub is the durable source of truth. A graph is complete only after its commit has been fetched back and every artifact checksum has been verified. Git LFS is forbidden; ordinary Git blobs and the publisher's checksummed chunking policy are used. Never force-push or overwrite a completed graph. EVA factor arrays and active checkpoints remain local; the published factor hash/receipt permits an independent verifier to re-solve EVA.
+## PCAG103A-13 Windows environment
 
-## Validation status and release gates
+PCAG103A-13 is not an administrator. Preserve its existing user-owned Conda environment `hyperplane-sweep`.
 
-The CPU regression suite passed on GitHub-hosted Ubuntu in Actions run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978): 62 tests passed and `python -m compileall -q src` passed. This is software/CPU validation only; it does not close any physical-GPU, Windows-runner, or scientific release gate.
+- Locate Conda through `scripts/find-conda.bat`.
+- Use `environment.pcag103a13.yml` and `scripts/prepare_pcag103a13_conda.ps1` to align the existing environment.
+- Invoke every Python and project CLI command through `conda run --no-capture-output --prefix <existing-prefix>`.
+- Do not use `actions/setup-python`, system Python, global pip, administrator privileges, `winget`, or system-wide changes.
+- Use Windows PowerShell 5.1 (`shell: powershell`), not PowerShell Core.
+- Set `NUMBA_NUM_THREADS=32`, `OPENBLAS_NUM_THREADS=1` and `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1`.
+- The NVIDIA driver is system-level and must already be installed. Conda supplies the CUDA runtime/toolkit libraries.
+- Python 3.8+ on Windows does not search PATH for dependent DLLs of extension modules. The new `hyperplane_sweep.eva.windows_dll.configure_conda_dll_search()` registers the existing Conda `Library/bin` and related directories before Numba CUDA imports. The physical CUDA preflight must prove that this resolves the previous `_rt` DLL import failure.
 
-The first PCAG103A-13 pilot attempt, Actions run [52430543746](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543746), failed in `actions/setup-python@v5` while trying to download Python 3.12 into the runner's temporary directory. No Conda environment was activated, no dependencies were installed, no CUDA preflight or benchmark-data fetch was reached, and no scientific experiment started. This attempt is invalid as hardware or experimental evidence.
+Previously observed PCAG103A-13 hardware: NVIDIA RTX 4500 Ada Generation, driver 596.86, 24,570 MiB reported VRAM, and at least 32 logical CPUs available to the runner process. The Conda CUDA 13.2 runtime overlay installed successfully, but the earlier Numba CUDA import failed with Windows DLL error 126. No benchmark data was fetched and no scientific execution occurred in those attempts.
 
-The PCAG103A-13 workflow is being corrected to use the existing non-administrator Conda environment `hyperplane-sweep` from `environment.yml`, discovered through `scripts/find-conda.bat`. Every Python and CLI invocation on that self-hosted Windows runner must use `conda run`; the workflow must not invoke `actions/setup-python` or system-level pip there. The pilot is manual-dispatch only so a workflow-file commit cannot launch it unexpectedly.
+## Campaign identity and provenance
 
-No definitive full benchmark campaign or journal result is claimed by this source package.
+The shared campaign identity binds:
 
+- exact source commit and source fingerprint;
+- protocol bytes/hash and benchmark registry hash;
+- graph selection and seed cohort;
+- master seed, RNG/stream policy and method codes;
+- EVA/rounding settings and stopping policy;
+- stable hardware fingerprint;
+- stable software/environment fingerprint and explicit Conda package-lock SHA-256;
+- worker count, CPU thread count and publication target.
 
-## Reference registries
+The stable environment fingerprint uses Python version rather than user-specific executable path. It includes installed distributions, pip-freeze hash, explicit Conda lock hash, project/protocol file hashes, runtime versions and source fingerprint.
 
-- G-Set: data/benchmarks/references/gset-reference-values.csv (71 descriptive reported feasible/best-known values; no early stop).
-- SNAP: data/benchmarks/references/snap-eva-table3-reference.csv (15 EVA Table 3 baselines; adaptive remains unresolved; no early stop).
-- BiqMac: data/benchmarks/references/biqmac-reference-values.csv (178 published optimum targets from Tables 6–10; per-method/per-seed early stop).
-- Each campaign snapshots its selected reference CSV and records SHA-256. The verifier checks the snapshot, row mapping, stop reason and target hit.
+Each graph bundle includes raw/canonical graph hashes, EVA factor hash/receipt, full EVA trace, all seed/method trajectories, initial/final packed partitions, CPU/wall timings, stop reasons, hardware/software provenance, pip lock, explicit Conda lock, independent verification receipt, artifact manifest and `COMPLETED.json`.
 
+EVA factor arrays and active checkpoints remain worker-local. Completed graph bundles are immutable and are durable only after the publisher pushes to `main`, fetches the commit back, and verifies every artifact size and SHA-256. Git LFS is forbidden; the publisher uses ordinary Git blobs and checksummed chunking. Never force-push.
 
-## PCAG103A-13 Conda environment
+Normal shutdown resumes from local atomic checkpoints. If local storage is lost, already published graphs are skipped and unfinished graphs restart from EVA. Reassign an unfinished graph only after confirming its original worker has stopped.
 
-The Windows self-hosted runner is not an administrator. Use the existing user-level Conda environment `hyperplane-sweep`. The base environment is defined by `environment.yml`; PCAG103A-13 adds the machine-compatible CUDA stack through `environment.pcag103a13.yml` and `scripts/prepare_pcag103a13_conda.ps1`. The workflow locates Conda through `scripts/find-conda.bat`, verifies that the environment already exists for the runner service account, updates that same prefix, and invokes every Python/project command through `conda run --no-capture-output --prefix <existing-prefix>`.
+## Workflows and validation
 
-Do not use `actions/setup-python`, system Python, global pip, administrator privileges, or install a second Python distribution on PCAG103A-13. The current runner provides Windows PowerShell 5.1 but not PowerShell Core, so use `shell: powershell` rather than `shell: pwsh`. The workflow fails closed if the Conda installation or environment is not visible to the runner account. CUDA runtime/toolkit libraries may be installed inside Conda, but the NVIDIA driver is system-level and cannot be installed by Conda. The workflow therefore checks the driver separately before CUDA initialization. It also requires 32 available logical CPUs and sets `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1` before Python starts.
+- `.github/workflows/gset-pcag103a13-pilot.yml` is the new manual/commit-gated G1 seed-0 pilot. It targets PCAG103A-13 and publishes to `main`.
+- The existing BiqMac pilot workflow is not authorized for this campaign; do not use the `[run-biqmac-pilot]` token.
+- The previous CPU validation run on the active feature branch passed 62 tests and `compileall` (Actions run [52430543978](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52430543978)). This is software validation only, not physical-GPU or scientific evidence.
+- A later attempted G-Set branch was mistakenly based on the older `release/v0.8.0` branch; its CPU preflight failed and the GPU job was skipped. It produced no results and must not be treated as validation. The corrected branch must preserve the newer active feature-branch implementation before running the pilot.
 
-## PCAG103A-13 BiqMac pilot
+## Required pilot acceptance sequence
 
-The dedicated workflow is `.github/workflows/biqmac-pcag103a13-pilot.yml`. On this feature branch, a push starts the pilot only when the commit message explicitly contains `[run-biqmac-pilot]`; ordinary workflow edits skip both jobs. GitHub only exposes `workflow_dispatch` after the workflow exists on the repository's default branch (`main`), so that is not currently available from this feature branch. The pilot first runs the CPU regression suite on GitHub-hosted Ubuntu, then targets a self-hosted Windows X64 runner and checks that its machine name is exactly PCAG103A-13 before any benchmark execution.
+1. CPU regression suite and source compilation pass.
+2. Existing PCAG103A-13 Conda environment is located and aligned without administrator access.
+3. Physical CUDA initialization succeeds after registering Conda DLL directories.
+4. Hardware/software inventory and explicit Conda lock are captured.
+5. Dry-run confirms G1, seed 0, six methods, worker count 8 and worker index 0.
+6. EVA solves G1 and meets all existing convergence criteria.
+7. All six methods finish seed 0 and their final cuts independently verify.
+8. The complete graph bundle is atomically committed to `main`.
+9. The worker fetches the remote bundle and verifies every artifact checksum.
+10. An independent replay re-solves EVA and replays all six rounding methods.
 
-The pilot is intentionally restricted to `g05_60.0`, seed 0, and all six methods. It fetches/audits the BiqMac archive, checks the complete 178-row reference mapping, refreshes and commits `provenance/SHA256SUMS`, checks the worker dry-run, and then executes one graph-level worker shard. The worker publishes the independently verified bundle to this feature branch under `results/biqmac/experiment001/graphs/`. It uses the 300-second per-method/seed cap and published-optimum stopping; no full campaign is launched.
-
-Latest diagnostic attempt [52433273464](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52433273464) identified the hardware as an NVIDIA RTX 4500 Ada Generation with driver 596.86 and 24,570 MiB of reported GPU memory. The exact PCAG103A-13 host, existing Conda environment and 32-logical-CPU affinity all passed. The driver is present, but `CUDA_PATH` is unset, no system CUDA Toolkit directory was found, and the Conda environment had no discoverable `cudart` DLL. No archive fetch or scientific execution occurred.
-
-The first attempt to apply the CUDA 13.2 Conda overlay ([52434000162](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52434000162)) reached the setup script. It found no stale PyPI-managed CUDA distributions to remove, then stopped because this Conda version does not support `--yes` on `conda env update`. The environment update therefore did not run, and no CUDA runtime was installed. The script now uses Conda's `CONDA_ALWAYS_YES` environment setting and omits that unsupported option.
-
-The next attempt ([52434374428](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52434374428)) successfully installed the CUDA 13.2 Conda overlay and found `cudart64_13.dll` under the environment's `Library/bin`. The CUDA Python extension `_rt` still failed to load with Windows error 126 ("The specified module could not be found"). The likely issue is Windows DLL dependency search for Conda's `Library/bin`, not absence of the runtime file. The workflow and `install.bat` now set `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1` and explicitly probe the Conda DLL directory before CUDA preflight. No archive fetch or scientific execution occurred.
-
-After a successful pilot, inspect its run log, remote campaign status, published graph bundle and each method receipt. Confirm that target hits are labelled `published_optimum_reached`, never `certified_optimum`, and that only the matching method/seed stops. Do not expand to all 178 graphs or 31 seeds until this pilot and the physical CUDA checks pass.
+No scientific result is claimed until all ten steps pass.

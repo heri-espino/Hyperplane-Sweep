@@ -51,11 +51,13 @@ def _stable_hardware_fingerprint(hardware):
 
 
 def _stable_environment_fingerprint(environment):
+    python = environment.get("python", {})
     stable = {
-        "python": environment.get("python"),
+        "python": {"version": python.get("version")},
         "platform": environment.get("platform"),
         "all_installed_distributions": environment.get("all_installed_distributions"),
         "pip_freeze_sha256": environment.get("pip_freeze_sha256"),
+        "conda_explicit_lock_sha256": environment.get("conda_explicit_lock_sha256"),
         "project_file_sha256": environment.get("project_file_sha256"),
         "runtime": environment.get("runtime"),
         "git": environment.get("git"),
@@ -128,23 +130,32 @@ def _build_configs(benchmark, args, protocol):
             checkpoint_seconds=float(args.rounding_checkpoint_seconds),
         )
     else:
+        regime = str(rounding_spec.get("regime", "combined_patience"))
+        if regime == "patience" and any(
+            getattr(args, name, None) is not None
+            for name in ("patience_iterations", "patience_seconds", "rounding_max_seconds")
+        ):
+            raise ValueError(
+                "G-Set/SNAP protocol v7 fixes iteration-only stopping in configs/protocol.yaml; "
+                "stopping overrides require a new protocol and campaign ID."
+            )
         rounding = RoundingConfig(
-            regime="combined_patience",
+            regime=regime,
             iteration_patience=int(
                 getattr(args, "patience_iterations", None)
                 if getattr(args, "patience_iterations", None) is not None
-                else rounding_spec["iteration_patience"]
+                else rounding_spec.get("iteration_patience", 10)
             ),
             patience_seconds=float(
                 getattr(args, "patience_seconds", None)
                 if getattr(args, "patience_seconds", None) is not None
-                else rounding_spec["patience_seconds"]
+                else rounding_spec.get("patience_seconds", 60.0)
             ),
             max_rounds=int(rounding_spec["max_iterations"]),
             wall_seconds=float(
                 args.rounding_max_seconds
                 if getattr(args, "rounding_max_seconds", None) is not None
-                else rounding_spec["max_wall_seconds"]
+                else rounding_spec.get("max_wall_seconds", 1000.0)
             ),
             workers=int(args.threads),
             checkpoint_every_rounds=int(args.rounding_checkpoint_rounds),
@@ -462,8 +473,30 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
             raise ValueError("Resume rejected: pip freeze lock differs from the original run")
     elif not lock_path.exists():
         lock_path.write_bytes(environment.get("pip_freeze", "").encode("utf-8"))
+
+    conda_lock_path = run_dir / "conda-explicit-lock.txt"
+    conda_lock = environment.get("conda_explicit_lock")
+    if sys.platform == "win32" and not environment.get("conda_explicit_lock_sha256"):
+        raise RuntimeError(
+            "Windows production campaigns require an explicit Conda package lock from the existing user-owned environment."
+        )
+    if args.resume:
+        if conda_lock is not None:
+            if not conda_lock_path.is_file() or sha256(conda_lock_path) != environment.get("conda_explicit_lock_sha256"):
+                raise ValueError("Resume rejected: explicit Conda package lock differs from the original run")
+        elif conda_lock_path.exists():
+            raise ValueError("Resume rejected: original run had a Conda lock but the current environment does not")
+    elif conda_lock is not None:
+        atomic_text(conda_lock_path, conda_lock)
+
     hardware_fp = _stable_hardware_fingerprint(hardware)
     environment_fp = _stable_environment_fingerprint(environment)
+    expected_hardware_fp = getattr(args, "expected_hardware_fingerprint", None)
+    expected_environment_fp = getattr(args, "expected_environment_fingerprint", None)
+    if expected_hardware_fp and expected_hardware_fp != hardware_fp:
+        raise RuntimeError("Runtime hardware fingerprint differs from the frozen distributed campaign")
+    if expected_environment_fp and expected_environment_fp != environment_fp:
+        raise RuntimeError("Runtime software/Conda fingerprint differs from the frozen distributed campaign")
     if args.resume and (run_dir / "hardware.json").exists():
         prior = json.loads((run_dir / "hardware.json").read_text(encoding="utf-8"))
         if _stable_hardware_fingerprint(prior) != hardware_fp:
@@ -475,7 +508,9 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
         if _stable_environment_fingerprint(prior_environment) != environment_fp:
             raise ValueError("Resume rejected: software environment fingerprint differs from the original run")
     else:
-        atomic_json(run_dir / "environment.json", environment)
+        environment_record = dict(environment)
+        environment_record.pop("conda_explicit_lock", None)
+        atomic_json(run_dir / "environment.json", environment_record)
     if args.resume and manifest.get("hardware_fingerprint") not in (None, hardware_fp):
         raise ValueError("Resume rejected: hardware fingerprint in campaign manifest differs")
     if args.resume and manifest.get("environment_fingerprint") not in (None, environment_fp):

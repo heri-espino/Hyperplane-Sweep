@@ -41,7 +41,7 @@ def _run_parser(sub):
     p.add_argument("--eva-checkpoint-seconds", type=float, default=300.0)
     p.add_argument("--rounding-checkpoint-rounds", "--rounding-checkpoint-iterations", dest="rounding_checkpoint_rounds", type=int, default=10, help="Checkpoint after this many native iterations")
     p.add_argument("--rounding-checkpoint-seconds", type=float, default=30.0)
-    p.add_argument("--rounding-max-seconds", type=float, default=None, help="Override the active wall-clock maximum for G-Set/SNAP trajectories")
+    p.add_argument("--rounding-max-seconds", type=float, default=None, help="Override time-based stopping only for protocols that define a time budget; forbidden by G-Set/SNAP protocol v7")
     p.add_argument("--patience-iterations", type=int, default=None,
                    help="Override G-Set/SNAP no-improvement iteration patience (default: 10)")
     p.add_argument("--patience-seconds", type=float, default=None,
@@ -151,6 +151,13 @@ def main(argv=None):
         return 0
 
     if args.command == "run":
+        if args.benchmark in ("gset", "snap_dimacs10") and any(
+            getattr(args, name, None) is not None
+            for name in ("patience_iterations", "patience_seconds", "rounding_max_seconds")
+        ):
+            raise ValueError(
+                "G-Set/SNAP protocol v7 fixes iteration-only stopping; stopping overrides require a new protocol and campaign ID."
+            )
         if args.dry_run:
             from ..execution.campaign import PROTOCOL_PATH
             protocol = yaml.safe_load(PROTOCOL_PATH.read_text(encoding="utf-8"))
@@ -186,15 +193,15 @@ def main(argv=None):
                     "rounding_budget_seconds": (
                         args.biqmac_max_seconds if args.benchmark == "biqmac" and args.biqmac_max_seconds is not None
                         else args.rounding_max_seconds if args.benchmark != "biqmac" and args.rounding_max_seconds is not None
-                        else protocol["rounding"][args.benchmark]["max_wall_seconds"]
+                        else protocol["rounding"][args.benchmark].get("max_wall_seconds")
                     ),
                     "rounding_workers": args.threads,
                     "rank_policy": "fixed 100" if args.benchmark == "snap_dimacs10" else "prescribed benchmark rank",
                     "stopping_policy": ({
-                        "regime": "combined_patience",
-                        "iteration_patience": args.patience_iterations if args.patience_iterations is not None else protocol["rounding"][args.benchmark]["iteration_patience"],
-                        "patience_seconds": args.patience_seconds if args.patience_seconds is not None else protocol["rounding"][args.benchmark]["patience_seconds"],
-                        "maximum_seconds": args.rounding_max_seconds if args.rounding_max_seconds is not None else protocol["rounding"][args.benchmark]["max_wall_seconds"],
+                        "regime": protocol["rounding"][args.benchmark]["regime"],
+                        "iteration_patience": protocol["rounding"][args.benchmark].get("iteration_patience"),
+                        "patience_seconds": protocol["rounding"][args.benchmark].get("patience_seconds"),
+                        "maximum_seconds": protocol["rounding"][args.benchmark].get("max_wall_seconds"),
                         "max_iterations": protocol["rounding"][args.benchmark]["max_iterations"],
                         "kmeans_nm": "stop_on_fixed_point",
                     } if args.benchmark != "biqmac" else {

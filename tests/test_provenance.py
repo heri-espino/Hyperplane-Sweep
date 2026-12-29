@@ -24,3 +24,24 @@ def test_resource_monitor_reports_gpu_utilization_fields():
     assert "peak_observed_gpu_utilization_percent" in result
     assert "mean_observed_gpu_utilization_percent" in result
     assert "gpu_utilization_samples" in result
+
+
+
+def test_conda_explicit_lock_is_captured_from_existing_environment(monkeypatch):
+    monkeypatch.setenv("CONDA_PREFIX", "C:/conda/envs/hyperplane-sweep")
+    monkeypatch.setenv("HYPERPLANE_SWEEP_CONDA_BAT", "C:/conda/condabin/conda.bat")
+    monkeypatch.delenv("CONDA_EXE", raising=False)
+
+    calls = []
+    def fake_check_output(command, **kwargs):
+        calls.append(command)
+        return "@EXPLICIT\nhttps://conda.example/package-1.0-0.conda\n"
+
+    monkeypatch.setattr(capture.subprocess, "check_output", fake_check_output)
+    lock, error = capture._collect_conda_explicit_lock()
+
+    assert error is None
+    assert lock.startswith("@EXPLICIT\n")
+    assert "package-1.0-0.conda" in lock
+    assert calls[0][0] == "cmd.exe"
+    assert "--explicit" in calls[0][-1]

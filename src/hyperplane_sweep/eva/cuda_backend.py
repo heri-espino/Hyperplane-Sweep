@@ -14,6 +14,9 @@ from __future__ import annotations
 
 import math
 import numpy as np
+from .windows_dll import configure_conda_dll_search
+
+configure_conda_dll_search()
 from numba import cuda, float64
 
 

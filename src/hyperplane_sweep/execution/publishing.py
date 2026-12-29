@@ -503,7 +503,7 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
     # remains interpretable if the rest of the VM or campaign directory is lost.
     for filename in ("protocol.yaml", "dataset_manifest.json", "dataset_registry.csv",
                      "hardware.json", "hardware_final.json", "environment.json",
-                     "environment-lock.txt", "execution.json", "resource_usage.json",
+                     "environment-lock.txt", "conda-explicit-lock.txt", "execution.json", "resource_usage.json",
                      "events.jsonl", "events.jsonl.sha256"):
         copy_file(local_root / filename, filename)
     for path in sorted(local_root.glob("execution-attempt*.json")):

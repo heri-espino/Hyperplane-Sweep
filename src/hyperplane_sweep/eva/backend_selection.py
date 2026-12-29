@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import replace
 import numpy as np
 
+from .windows_dll import configure_conda_dll_search
+
 
 CUDA_REQUIRED_MESSAGE = (
     "Production EVA requires a physical, compatible NVIDIA CUDA GPU. "
@@ -32,6 +34,7 @@ def require_physical_cuda() -> dict:
     is performed separately by :func:`_cuda_preflight`.
     """
     try:
+        configure_conda_dll_search()
         from numba import cuda
     except Exception as exc:  # pragma: no cover - depends on installation
         raise RuntimeError(f"{CUDA_REQUIRED_MESSAGE} CUDA Python support could not be imported: {exc}") from exc
