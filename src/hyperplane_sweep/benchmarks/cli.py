@@ -59,7 +59,7 @@ def _worker_parser(sub):
     p.add_argument("--campaign-id", default="experiment001", help="Shared sequential campaign ID, e.g. experiment001")
     p.add_argument("--worker-id", default=None, help="Stable VM label; defaults to hostname")
     p.add_argument("--worker-index", type=int, default=0, help="Zero-based worker index (0..worker-count-1)")
-    p.add_argument("--worker-count", type=int, default=6, help="Total number of statically assigned workers")
+    p.add_argument("--worker-count", type=int, default=8, help="Total number of statically assigned workers (default: 8)")
     p.add_argument("--reassign-graphs", help="Explicit subset to recover from a failed worker; must be within the campaign's --graphs selection")
     p.add_argument("--max-graphs", type=int, default=None, help="Maximum newly published graphs in this invocation")
     p.add_argument("--seeds", type=int, default=31)

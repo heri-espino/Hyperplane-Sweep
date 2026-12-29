@@ -35,7 +35,7 @@ The test suite may run low-level CPU reference tests and CUDA simulator kernel t
 
 ## 3. Canonical scientific protocol
 
-`configs/protocol.yaml` is the only active protocol. The visible rounding seed IDs are exactly `0,1,2,...,30`; master seed 2026 is a separate PCG64 `SeedSequence` root. One EVA factor is solved per graph. G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. All six methods share each seed's initial normal and partition.
+`configs/protocol.yaml` is the only active protocol (protocol v7). The visible rounding seed IDs are exactly `0,1,2,...,30`; master seed 2026 is a separate PCG64 `SeedSequence` root. One EVA factor is solved per graph. G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. All six methods share each seed's initial normal and partition.
 
 A graph is processed as one unit: verify/load graph, solve and audit EVA, execute all six methods for every requested seed, independently verify the graph result, and publish one graph bundle. A failed/nonconverged EVA solve does not launch rounding.
 
@@ -79,7 +79,7 @@ For SNAP or BiqMac, all eight workers use the same campaign ID and options, chan
 ```powershell
 hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --fetch-missing
+  --worker-count 8 --max-graphs 3 --fetch-missing
 
 ```
 

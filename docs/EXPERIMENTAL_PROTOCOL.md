@@ -1,4 +1,4 @@
-# Experimental protocol — version 6
+# Experimental protocol — version 7
 
 `configs/protocol.yaml` is the sole active protocol in this package. The canonical rounding seed IDs are exactly **0, 1, ..., 30**. The default cohort contains all 31 IDs. The master seed (`2026`) is a separate root for deterministic stream derivation; it does not change the visible seed IDs.
 
@@ -93,23 +93,23 @@ The primary convergence variable is native iteration count. Candidate directions
 
 The canonical CPU worker count is 32 logical processors. All eight VMs must use the same `--threads 32` setting unless a new protocol is approved. PHS32/PHS96 use a persistent 32-worker `ThreadPoolExecutor` over independent candidate arcs. The Numba arc kernel releases the GIL. PHS32 evaluates 32 candidates with up to 32 concurrent workers; PHS96 evaluates 96 candidates in three bounded waves of 32. This is CPU candidate parallelism, not GPU rounding. CUDA is used for EVA only. BLAS threads are limited to one to avoid nested oversubscription.
 
-G-Set and SNAP/DIMACS10:
+G-Set and SNAP/DIMACS10 (protocol v7):
 
-- Maximum active wall-clock time: 1,000 seconds per method/seed.
-- Iteration patience: 10 consecutive native iterations without incumbent improvement.
-- Elapsed-time patience: 60 seconds without incumbent improvement.
-- GW, HS, CHS, PHS32 and PHS96 stop on stagnation only when **both** patience conditions are met. They also stop at the 1,000-second cap, maximum-round safety limit or an audited certified optimum.
-- KMeansNM stops when labels are unchanged (fixed point), subject to the same 1,000-second cap.
+- GW, HS, CHS, PHS32 and PHS96 stop after **10 consecutive native iterations without an incumbent improvement**.
+- KMeansNM stops when labels are unchanged (fixed point).
+- The fixed ceiling is **500,000 native iterations** per method/seed.
+- Wall-clock time is recorded for performance analysis but never determines scientific stopping.
+- A GitHub Actions timeout, process interruption or VM shutdown is an interruption, not a completed trajectory.
 
-The combined stagnation condition is:
+The non-KMeans stopping condition is:
 
 \[
-r-r_{\mathrm{last\ improvement}}\geq10
-\quad\land\quad
-t-t_{\mathrm{last\ improvement}}\geq60\text{ seconds}.
+r-r_{\mathrm{last\ improvement}}\geq 10.
 \]
 
-Native BiqMac Max-Cut:
+This iteration-only rule removes machine speed and elapsed-time scheduling from the scientific stopping decision.
+
+Native BiqMac Max-Cut (retained separately; excluded from the current G-Set/SNAP campaign):
 
 - The official Biq Mac Library reference registry contains 178 published optimum values, mapped by exact archive filename to Tables 6–10 of the 2007 library.
 - Maximum active wall-clock time: 300 seconds per method/seed.

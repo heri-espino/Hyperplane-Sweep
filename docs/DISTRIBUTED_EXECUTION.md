@@ -47,7 +47,7 @@ The first worker publishes `campaign.json`. Its identity binds the source/protoc
 The graph registry order is frozen by its checksum. With eight workers, record position `j` (zero-based) is assigned to worker `j % 8`:
 
 ```python
-assigned = [record for j, record in enumerate(records) if j % 6 == worker_index]
+assigned = [record for j, record in enumerate(records) if j % 8 == worker_index]
 ```
 
 This produces a deterministic partition without a mutable shared queue or lock service. All eight VMs must use the same graph selection and `--worker-count 8`.

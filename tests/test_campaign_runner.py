@@ -209,7 +209,7 @@ def test_campaign_orchestrator_creates_auditable_run(tmp_path, monkeypatch):
         master_seed=2026, output_base=tmp_path / "results", run_dir=None,
         resume=False, storage="resident", eva_checkpoint_seconds=300.0,
         rounding_checkpoint_rounds=1, rounding_checkpoint_seconds=30.0,
-        rounding_max_seconds=0.01, patience_iterations=None,
+        rounding_max_seconds=None, patience_iterations=None,
         patience_seconds=None, biqmac_max_seconds=300.0,
         monitor_interval_seconds=0.1,
     )

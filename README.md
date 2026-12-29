@@ -2,9 +2,11 @@
 
 **Version:** 0.8.1.dev0
 **Problem:** weighted Max-Cut with two parts (`k = 2`)
-**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default; protocol v6.
+**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default; protocol v7.
 
 Hyperplane Sweep solves a vector relaxation of weighted Max-Cut using EVA and then compares six rounding algorithms: **GW, KMeansNM, HS, CHS, PHS32 and PHS96**. The campaign runner performs EVA once per graph, reuses that factor across all seed IDs and methods, saves complete trajectories and provenance, and independently verifies the resulting cuts.
+
+> **Current campaign scope:** G-Set and SNAP/DIMACS10 only. BiqMac support and its reference registry remain in the repository but are excluded from the current pilot and eight-VM campaign.
 
 > **Mandatory production backend.** Every production `run` and `worker` command requires a physical NVIDIA CUDA GPU. The program checks the driver/runtime and physical device before fetching benchmark data or creating experiment output, then performs a rank-specific VRAM preflight before each EVA solve. If CUDA is unavailable, simulator-only, cannot initialize, or cannot fit the factor/graph/workspace plus safety reserve, the run aborts with an error. There is no CPU EVA fallback, automatic backend selection, hybrid production backend, rank reduction or precision reduction. CPU is used for parallel rounding, graph loading, objective/score auditing and independent verification. CUDA simulator tests validate kernel logic only; physical-GPU parity, memory behavior and speed remain release gates. See [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
@@ -59,15 +61,15 @@ hyperplane-sweep run --benchmark snap_dimacs10 --graphs amazon,dblp --threads 32
 hyperplane-sweep run --benchmark biqmac --graphs all --threads 32
 ```
 
-The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v6.
+The default seed IDs are **`0, 1, 2, ..., 30`**. The master seed `2026` is a separate root used by the documented PCG64 `SeedSequence` derivation. `--seeds N` selects IDs `0..N-1`; `--seed-ids 0,10,30` selects an explicit subset. IDs outside `0..30` are rejected by protocol-v7.
 
 For each graph, the program verifies and loads the graph, solves and audits EVA once, then runs all six rounding methods for each paired seed. It saves complete EVA and rounding traces, final partitions, receipts, event records, checksums and hardware/software metadata. It only marks the graph complete after independent verification passes.
 
-### Six-VM distributed execution
+### Eight-VM distributed execution
 
-For the definitive campaigns, use the `worker` command. Each of the six VMs receives a stable worker index from `0` through `7`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
+For the definitive campaigns, use the `worker` command. Each of the eight VMs receives a stable worker index from `0` through `7`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
 
-First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all six VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
+First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all eight VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
 
 ```bash
 git status --short          # must be empty
@@ -90,7 +92,7 @@ Configure GitHub write authentication after pinning the source. The worker uses 
  git remote -v
 ```
 
-All six VMs must use the same campaign ID, benchmark, graph selection, worker count, seed IDs, master seed, thread count, backend policy, protocol, publication repository/branch and source commit. Only `--worker-id` and `--worker-index` differ. Use each index exactly once:
+All eight VMs must use the same campaign ID, benchmark, graph selection, worker count, seed IDs, master seed, thread count, backend policy, protocol, publication repository/branch and source commit. Only `--worker-id` and `--worker-index` differ. Use each index exactly once:
 
 | VM | `--worker-id` | `--worker-index` |
 |---|---|---:|
@@ -100,33 +102,35 @@ All six VMs must use the same campaign ID, benchmark, graph selection, worker co
 | VM 4 | `vm04` | 3 |
 | VM 5 | `vm05` | 4 |
 | VM 6 | `vm06` | 5 |
+| VM 7 | `vm07` | 6 |
+| VM 8 | `vm08` | 7 |
 
 ```powershell
-# Set before Python/Numba starts; use the same setting on all six VMs.
+# Set before Python/Numba starts; use the same setting on all eight VMs.
 $env:NUMBA_NUM_THREADS = "32"
 # VM 01 (repeat on the other VMs with their unique ID and index)
 hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+  --worker-count 8 --max-graphs 3 --threads 32 --fetch-missing
 ```
 
 `--max-graphs 3` means that this invocation publishes at most three newly completed graphs from that VM's deterministic round-robin shard. For example, VM 1 receives registry positions 0, 6, 12, ... rather than necessarily receiving consecutive G1, G2, G3; this spreads large and small instances across workers. Run the exact same command again after restarting the VM: the worker checks GitHub first, skips every graph already published, resumes any interrupted local graph from its checkpoints, and continues with the next assigned graph. Remove `--max-graphs` to let the worker process its entire shard.
 
-For another benchmark, all six workers use the same campaign ID and options, changing only the benchmark and worker index:
+For another benchmark, all eight workers use the same campaign ID and options, changing only the benchmark and worker index:
 
 ```powershell
 hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+  --worker-count 8 --max-graphs 3 --threads 32 --fetch-missing
 
 hyperplane-sweep worker --benchmark biqmac --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+  --worker-count 8 --max-graphs 3 --threads 32 --fetch-missing
 ```
 
 CUDA is mandatory; there is no flag to disable the requirement and no CPU fallback. Every VM must pass the physical-device/driver preflight and each graph must pass its rank-specific VRAM preflight. If a VM cannot fit the prescribed rank and precision, it must not run that graph. Do not silently change rank, precision or backend.
 
-The CPU performs rounding, graph loading, scoring and verification while CUDA solves EVA. The canonical rounding worker count is **32 logical CPU workers**. Set `NUMBA_NUM_THREADS=32` before Python starts and pass `--threads 32` to all six workers. The runner checks CPU affinity and Numba's configured maximum; it refuses to silently cap a requested count. PHS32 evaluates 32 candidates with up to 32 concurrent CPU workers. PHS96 evaluates 96 candidates in three waves of 32 using the same persistent pool. GW, HS and CHS each evaluate one candidate per iteration; they do not spawn 32 candidate tasks. KMeansNM performs one Lloyd update per iteration. BLAS is limited to one thread to avoid nested oversubscription. No hybrid CPU/GPU EVA path is part of the production implementation. Enable Windows Time/NTP on all six VMs: process durations use monotonic clocks, while cross-shutdown graph calendar time uses UTC timestamps. Hardware receipts record NTP synchronization status/source at the start and end of each graph. On Windows, inspect `w32tm /query /status`; a `Local CMOS Clock` source or unknown synchronization status must be resolved before the definitive campaign.
+The CPU performs rounding, graph loading, scoring and verification while CUDA solves EVA. The canonical rounding worker count is **32 logical CPU workers**. Set `NUMBA_NUM_THREADS=32` before Python starts and pass `--threads 32` to all eight workers. The runner checks CPU affinity and Numba's configured maximum; it refuses to silently cap a requested count. PHS32 evaluates 32 candidates with up to 32 concurrent CPU workers. PHS96 evaluates 96 candidates in three waves of 32 using the same persistent pool. GW, HS and CHS each evaluate one candidate per iteration; they do not spawn 32 candidate tasks. KMeansNM performs one Lloyd update per iteration. BLAS is limited to one thread to avoid nested oversubscription. No hybrid CPU/GPU EVA path is part of the production implementation. Enable Windows Time/NTP on all eight VMs: process durations use monotonic clocks, while cross-shutdown graph calendar time uses UTC timestamps. Hardware receipts record NTP synchronization status/source at the start and end of each graph. On Windows, inspect `w32tm /query /status`; a `Local CMOS Clock` source or unknown synchronization status must be resolved before the definitive campaign.
 
 **Shutdown and reset semantics:**
 
@@ -139,7 +143,7 @@ If a worker is permanently lost, reassign its unfinished graphs only after confi
 ```powershell
 hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
   --graphs all --reassign-graphs G1,G7,G13 --worker-id RECOVERY-VM `
-  --worker-index 0 --worker-count 6 --fetch-missing
+  --worker-index 0 --worker-count 8 --fetch-missing
 ```
 
 Monitor published coverage from any cloned worker repository:
@@ -389,24 +393,21 @@ A **native algorithm iteration** is defined as follows:
 
 The primary convergence plots use incumbent cut quality against native iteration count. Direction, assignment and interval counts remain secondary work diagnostics. Since a PHS iteration evaluates more candidates than an HS iteration, iteration curves describe algorithmic progress, not equal work. CPU-time and wall-time curves provide the complementary computational-efficiency comparison.
 
-**G-Set and SNAP/DIMACS10:**
+**G-Set and SNAP/DIMACS10 (protocol v7):**
 
-- Maximum active algorithm wall time: **1,000 seconds per graph/seed/method**.
-- Iteration patience: **10 consecutive iterations without incumbent improvement**.
-- Elapsed-time patience: **60 seconds without incumbent improvement**.
-- The non-KMeans methods stop only when **both** patience conditions are met, or when the 1,000-second cap is reached.
-- KMeansNM stops when its labels reach a fixed point, subject to the same 1,000-second safety cap.
-- An independently audited certified optimum can stop any method immediately.
+- GW, HS, CHS, PHS32 and PHS96 stop after **10 consecutive native iterations without an incumbent improvement**.
+- KMeansNM stops when its labels reach a fixed point.
+- The fixed ceiling is **500,000 native iterations** per method/seed.
+- Wall-clock time is recorded for performance analysis but **never determines scientific stopping**.
+- A GitHub Actions timeout, process interruption or VM shutdown is an interruption, not a completed trajectory.
 
-The combined stagnation condition is:
+The non-KMeans stopping condition is:
 
 \[
-\text{iterations since improvement}\geq10
-\quad\land\quad
-\text{elapsed stagnation}\geq60\text{ seconds}.
+r-r_{\mathrm{last\ improvement}}\geq 10.
 \]
 
-The conjunction prevents a method with very fast iterations from stopping after only a few seconds, while the 1,000-second cap prevents unbounded runs. The stop is checked at completed iteration boundaries; actual stop time and overshoot are recorded.
+This iteration-only rule removes machine speed and elapsed-time scheduling from the scientific stopping decision.
 
 **Native BiqMac Max-Cut:**
 
@@ -487,7 +488,7 @@ Run the test suite with compiled Numba enabled:
 PYTHONPATH=src NUMBA_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m pytest -q
 ```
 
-The v0.8.0 test suite was not executed during packaging; the validation receipt in `provenance/VALIDATION.md` explicitly records this. Passing software tests does not establish six-VM concurrency on GitHub, full benchmark validity, physical-GPU parity, Windows reproduction or global optimality. The outstanding items are listed in [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
+The v0.8.0 test suite was not executed during packaging; the validation receipt in `provenance/VALIDATION.md` explicitly records this. Passing software tests does not establish eight-VM concurrency on GitHub, full benchmark validity, physical-GPU parity, Windows reproduction or global optimality. The outstanding items are listed in [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
 ## 10. Repository map
 
@@ -496,7 +497,7 @@ The v0.8.0 test suite was not executed during packaging; the validation receipt 
 | `src/hyperplane_sweep/eva/` | EVA solver, convergence audit and CUDA production backend (CPU kernel for isolated tests) |
 | `src/hyperplane_sweep/rounding/` | Six rounding methods and stopping policies |
 | `src/hyperplane_sweep/benchmarks/` | Dataset registry, graph runner, persistence, verification and reporting |
-| `src/hyperplane_sweep/execution/` | Local campaign runner, six-VM worker, immutable GitHub publisher and published-result verifier |
+| `src/hyperplane_sweep/execution/` | Local campaign runner, eight-VM worker, immutable GitHub publisher and published-result verifier |
 | `src/hyperplane_sweep/provenance/` | Hardware/software inventory and resource monitoring |
 | `configs/protocol.yaml` | Sole active experiment protocol |
 | `configs/datasets/` | Benchmark graph manifests |
@@ -514,7 +515,7 @@ The v0.8.0 test suite was not executed during packaging; the validation receipt 
 Before modifying the algorithms or protocol, read [`AGENTS.md`](AGENTS.md), [`HANDOFF.md`](HANDOFF.md), [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md), [`docs/EXPERIMENTAL_PROTOCOL.md`](docs/EXPERIMENTAL_PROTOCOL.md), [`docs/REPRODUCIBILITY_AND_VERIFICATION.md`](docs/REPRODUCIBILITY_AND_VERIFICATION.md) and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
 
-## BiqMac published-optimum stopping (protocol v6)
+## BiqMac published-optimum policy (retained but excluded from the current campaign)
 
 The BiqMac reference registry at data/benchmarks/references/biqmac-reference-values.csv contains 178 values transcribed from the official Biq Mac Library Tables 6–10. Before a campaign, the registry loader requires exact agreement between all 178 archive filenames, family labels and vertex counts.
 
@@ -523,7 +524,7 @@ For each graph, each method and each seed, the rounding runner checks the incumb
 The stop reason is published_optimum_reached, not certified_optimum: a published value is a benchmark target, not an independently generated proof. A cut above the target by more than the absolute tolerance (1e-6) is a hard reference/objective mismatch. G-Set and SNAP references remain descriptive and never trigger early stopping. See data/benchmarks/references/README.md and docs/EXPERIMENTAL_PROTOCOL.md.
 
 
-### PCAG103A-13 BiqMac pilot
+### Historical PCAG103A-13 BiqMac pilot workflow (disabled for the current campaign)
 
 The one-instance pilot is orchestrated by `.github/workflows/biqmac-pcag103a13-pilot.yml`. On this feature branch it starts only from a push whose commit message contains `[run-biqmac-pilot]`; ordinary workflow edits skip both jobs. GitHub's `workflow_dispatch` control becomes available once the workflow is present on the default branch. It first runs the complete CPU regression suite on GitHub-hosted Ubuntu, then targets the self-hosted Windows X64 runner and verifies the exact host name PCAG103A-13.
 

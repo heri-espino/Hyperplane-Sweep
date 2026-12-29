@@ -53,8 +53,8 @@ def make_bundle(root: Path, identity: str, payload: str):
 
 def test_round_robin_worker_assignment_is_deterministic():
     records = list(range(17))
-    shards = [assign_static_shard(records, i, 6) for i in range(6)]
-    assert shards == [records[i::6] for i in range(6)]
+    shards = [assign_static_shard(records, i, 8) for i in range(8)]
+    assert shards == [records[i::8] for i in range(8)]
     assert sorted(x for shard in shards for x in shard) == records
     assert len(set(x for shard in shards for x in shard)) == len(records)
 

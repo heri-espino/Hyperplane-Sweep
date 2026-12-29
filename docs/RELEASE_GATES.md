@@ -54,7 +54,7 @@ An implemented feature or passing software test does not by itself close a scien
 
 - [ ] Confirm each self-hosted Windows Actions runner uses the existing user-owned `hyperplane-sweep` Conda environment; for PCAG103A-13, verify the `environment.pcag103a13.yml` CUDA 13.2 overlay, Conda-managed `numba-cuda`, and DLL resolution from `Library/bin` with `CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1`. Verify its Python executable/prefix, NVIDIA driver, 32-CPU affinity and non-administrator operation. Do not use system Python, `actions/setup-python` or global pip on these runners.
 - [ ] Clean Windows 11 installation using `install.bat` on a physical NVIDIA VM.
-- [ ] Run six simultaneous physical VMs against a dedicated GitHub test branch with the same campaign identity and distinct worker indices.
+- [ ] Run eight simultaneous physical VMs against a dedicated GitHub test branch with the same campaign identity and distinct worker indices.
 - [ ] Force overlapping pushes and verify fetch/rebase/retry, completion markers and immutable graph identities.
 - [ ] Test real GitHub authentication, Contents write permissions, branch protection and credential renewal without exposing tokens.
 - [ ] Shut down/restart a VM during EVA and during rounding; verify local checkpoint resume.
@@ -66,7 +66,7 @@ An implemented feature or passing software test does not by itself close a scien
 ## Scientific protocol and publication release
 
 - [ ] Freeze graph lists, raw/canonical hashes, source URLs, reference CSVs/checksums/provenance, rank, precision, CUDA backend, seed IDs, RNG derivation, stopping rules, budgets, worker/thread settings and dependency lock.
-- [ ] Complete the PCAG103A-13 one-graph/one-seed BiqMac pilot, including exact host check, physical CUDA preflight, all-178 reference mapping, six-method execution, graph-bundle publication and independent remote verification.
+- [ ] Complete the PCAG103A-13 one-graph/one-seed G-Set G1 pilot, including exact host check, physical CUDA preflight, six-method execution, graph-bundle publication and independent remote verification. BiqMac is excluded from this campaign.
 - [ ] Validate all 71 G-Set, all 15 SNAP/DIMACS10 and all 178 native BiqMac instances from a clean environment.
 - [ ] Verify MatrixMarket symmetry/weight semantics and parsed edge counts against official metadata.
 - [ ] Audit BiqMac archive licensing, graph identity, edge semantics and any available optimum certificates.
@@ -77,7 +77,7 @@ An implemented feature or passing software test does not by itself close a scien
 
 ## Operational rule
 
-Do not start definitive campaigns until the owner approves the frozen publication configuration and all applicable CUDA, dataset, Windows and six-VM GitHub release gates are closed. Do not claim publication readiness, physical-GPU equivalence or global optimality solely from this source package.
+Do not start definitive campaigns until the owner approves the frozen publication configuration and all applicable CUDA, dataset, Windows and eight-VM GitHub release gates are closed. Do not claim publication readiness, physical-GPU equivalence or global optimality solely from this source package.
 
 
 Reference CSVs and the official BiqMac source must be checksum-pinned before any definitive campaign. Regenerate provenance/SHA256SUMS after source and reference files are finalized.
