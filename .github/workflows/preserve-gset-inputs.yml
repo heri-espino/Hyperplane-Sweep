@@ -1,0 +1,48 @@
+name: Preserve pinned G-Set inputs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/preserve-gset-inputs.yml, scripts/materialize_gset_inputs.py]
+permissions:
+  contents: write
+concurrency:
+  group: preserve-gset-inputs
+  cancel-in-progress: false
+jobs:
+  import-inputs:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        branch: [main, feature/gset-snap-deterministic-eight-vm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: importer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          path: target
+          fetch-depth: 1
+      - name: Preserve and verify exact graph bytes
+        run: python importer/scripts/materialize_gset_inputs.py --root target
+      - name: Commit only the verified input files
+        working-directory: target
+        env:
+          TARGET_BRANCH: ${{ matrix.branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git diff --cached --quiet; then
+            echo 'Inputs already preserved.'
+          else
+            git diff --cached --stat
+            git commit -m 'Preserve all 71 SHA-verified original G-Set instances'
+            git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          fi

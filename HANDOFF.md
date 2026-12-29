@@ -17,3 +17,7 @@ Owner authorized centralized Windows environment installation independent of exp
 Owner retired PCAG103A-13. The seven confirmed alternatives (02, 03, 08, 15, 21, 22, 23) passed provisioning and physical CUDA kernel validation in run 52468161551. The installer on main accepts explicit additional two-digit runner labels; the three additional runners are 18, 19 and 20. All ten are now the default provisioning pool, excluding 13. Do not schedule label 13. Do not treat the successful smoke test as authorization for the definitive scientific campaign.
 
 VM 02 pilot 52471699886 passed physical CUDA, but stopped before EVA at the missing Git executable. Conda-managed Git is now installed and checked by the provisioning workflow. No scientific result was produced in that run.
+
+## Migration baseline correction
+
+Read docs/MIGRATION_BASELINE.md before any further numerical changes. Owner requests preservation of the previously working implementation and raw graph inputs. The input-only import does not authorize a new numerical run or merge. All ten eligible hosts passed provisioning; experiment003 completed EVA and six trajectories but failed timing verification. Preserve the receipt; do not overwrite immutable campaign manifests.
