@@ -10,6 +10,7 @@ if errorlevel 1 (
 pushd "%~dp0" || exit /b 1
 rem Use Conda Forge for the channel check before Conda reads environment.yml.
 set "CONDA_DEFAULT_CHANNELS=https://conda.anaconda.org/conda-forge"
+set "CONDA_DLL_SEARCH_MODIFICATION_ENABLE=1"
 call "%HYPERPLANE_SWEEP_CONDA_BAT%" env update --file environment.yml
 if errorlevel 1 goto failed
 call "%HYPERPLANE_SWEEP_CONDA_BAT%" run --no-capture-output --name hyperplane-sweep hyperplane-sweep --help >nul

@@ -16,6 +16,7 @@ if (-not (Test-Path -LiteralPath $EnvironmentPrefix)) {
 
 $env:CONDA_DEFAULT_CHANNELS = "https://conda.anaconda.org/conda-forge"
 $env:CONDA_ALWAYS_YES = "true"
+$env:CONDA_DLL_SEARCH_MODIFICATION_ENABLE = "1"
 
 # Remove only PyPI-managed CUDA packages left by the former [cuda] pip extra.
 # Conda-managed distributions are deliberately retained.
