@@ -33,4 +33,7 @@ def test_biqmac_reference_registry_has_178_unique_published_optima():
     }
     assert all(row["reference_status"] == "published_optimum" for row in rows)
     assert all(row["stop_on_reference_optimum"] == "true" for row in rows)
+    assert all(row["objective_convention"] == "sum of edge weights crossing the cut" for row in rows)
+    assert all(row["source_url"] == "https://biqmac.aau.at/biqmaclib.pdf" for row in rows)
+    assert all(row["source_table"] in {"Table 6", "Table 7", "Table 8", "Table 9", "Table 10"} for row in rows)
     assert all(float(row["reference_tolerance"]) > 0 for row in rows)
