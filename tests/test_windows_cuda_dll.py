@@ -25,9 +25,9 @@ def test_conda_dll_directories_are_registered_and_handles_retained(tmp_path, mon
     first = windows_dll.configure_conda_dll_search(prefix)
     second = windows_dll.configure_conda_dll_search(prefix)
 
-    assert first == (str(expected.resolve()),)
+    assert first == (str(expected.resolve()), str(prefix.resolve()))
     assert second == ()
-    assert calls == [str(expected.resolve())]
+    assert calls == [str(expected.resolve()), str(prefix.resolve())]
     assert windows_dll._DLL_HANDLES == handles
 
 

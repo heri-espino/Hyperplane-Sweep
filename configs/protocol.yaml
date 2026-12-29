@@ -1,6 +1,6 @@
 # Active development protocol v7 for Hyperplane-Sweep 0.8.1.dev0.
-protocol_id: hyperplane-sweep-protocol-v6
-status: development_candidate_reference_target_validation_pending
+protocol_id: hyperplane-sweep-protocol-v7
+status: deterministic_gset_snap_pilot_pending_physical_gpu_validation
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -76,10 +76,8 @@ rounding:
   worker_semantics: logical_cpu_workers_for_candidate_parallel_batches
   blas_threads: 1
   gset:
-    regime: combined_patience
-    max_wall_seconds: 1000
+    regime: patience
     iteration_patience: 10
-    patience_seconds: 60
     max_iterations: 500000
   snap_dimacs10:
     regime: combined_patience
@@ -120,7 +118,7 @@ execution:
   cpu_fallback_allowed: false
   cuda_simulator_allowed_for_production: false
   cpu_role: parallel_rounding_graph_loading_objective_auditing_and_independent_verification
-  worker_count_default: 6
+  worker_count_default: 8
   worker_assignment: stable_round_robin_registry_order
   max_graphs_per_worker_invocation: optional
   rounding_workers_default: 32
@@ -223,6 +221,16 @@ telemetry:
   event_log: append_only_jsonl_with_final_sha256
   artifact_inventory: immutable_file_sizes_and_sha256
 
+reproducibility:
+  deterministic_random_streams: true
+  iteration_based_gset_snap_stopping: true
+  wall_clock_gset_snap_stopping: false
+  require_matching_source_protocol_dataset: true
+  require_matching_hardware_fingerprint: true
+  require_matching_software_and_conda_lock: true
+  bitwise_replay_scope: identical_gpu_architecture_driver_cuda_runtime_and_software
+  cross_gpu_bitwise_equality_promised: false
+
 verification:
   deterministic_replay_to_recorded_iteration_count: true
   independent_cut_recomputation: true
@@ -232,7 +240,8 @@ verification:
   trajectory_checksum: true
   coverage_required: true
   iteration_cpu_wall_semantics_checked: true
-  stopping_policy_conjunction_checked: true
+  stopping_policy_iteration_threshold_checked: true
+  stopping_policy_conjunction_checked: false
   published_optimum_target_stop_checked: true
   reference_registry_snapshot_and_checksum_checked: true
 
