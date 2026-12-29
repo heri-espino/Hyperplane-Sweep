@@ -73,3 +73,7 @@ See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/R
 The draft uses the prescribed rank for G-set and fixed rank 100 for all 15 SNAP/DIMACS10 graphs. Both cohorts use 48 paired rounding starts with master seed 2026. Each graph and start has a distinct stream shared across all six methods. The [E058 pilot](provenance/E058_RANK100.md) documents external development evidence.
 
 The draft also proposes 48 paired starts for each of the 178 native Biq Mac graphs, pending the catalog and reference audit. Across the three cohorts, the proposed primary campaign totals 264 factors and 76,032 trajectories, comprising 20,448 for G-set, 4,320 for SNAP/DIMACS10, and 51,264 for Biq Mac. The repository includes exact graph-level Wilcoxon inference with Holm adjustment and median and significance plots. See the [Biq Mac and inference provenance](provenance/E059_E061.md) and [release gates](docs/RELEASE_GATES.md).
+
+## Central VM provisioning
+
+Use the [Provision Windows experiment environments workflow](.github/workflows/provision-windows.yml) on main to create/update the user-owned CUDA environment and test the physical GPU independently of the experiment branch. See [VM provisioning instructions](docs/VM_PROVISIONING.md). The existing numerical protocol and release gates are unchanged.
