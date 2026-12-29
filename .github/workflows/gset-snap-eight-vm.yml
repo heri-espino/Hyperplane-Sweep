@@ -156,12 +156,16 @@ jobs:
       contents: write
     env:
       CAMPAIGN_ID: ${{ inputs.campaign_id || 'experiment001' }}
+      PUBLICATION_BRANCH: ${{ format('results/{0}-gset-snap', inputs.campaign_id || 'experiment001') }}
+      BASE_BRANCH: ${{ github.ref_name }}
+      SOFTWARE_STACK_SHA256: ${{ needs.preflight-gate.outputs.software_stack_sha256 }}
+      MACHINE_WORKER_MAP_JSON: ${{ needs.preflight-gate.outputs.machine_worker_map_json }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - name: Create or verify the immutable source tag
+      - name: Create or verify immutable source and preflight tags
         shell: bash
         run: |
           set -euo pipefail
@@ -169,17 +173,44 @@ jobs:
             echo "Invalid campaign ID: $CAMPAIGN_ID" >&2
             exit 2
           fi
-          tag="hyperplane-sweep-$CAMPAIGN_ID-gset-snap-source"
           git fetch --tags origin
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            existing="$(git rev-parse "$tag^{commit}")"
+          source_tag="hyperplane-sweep-$CAMPAIGN_ID-gset-snap-source"
+          if git rev-parse -q --verify "refs/tags/$source_tag" >/dev/null; then
+            existing="$(git rev-parse "$source_tag^{commit}")"
             if [[ "$existing" != "$GITHUB_SHA" ]]; then
-              echo "Existing source tag $tag points to $existing, not $GITHUB_SHA" >&2
+              echo "Existing source tag $source_tag points to $existing, not $GITHUB_SHA" >&2
               exit 2
             fi
           else
-            git tag -a "$tag" "$GITHUB_SHA" -m "Frozen G-Set/SNAP eight-VM source $GITHUB_SHA"
-            git push origin "refs/tags/$tag"
+            git tag -a "$source_tag" "$GITHUB_SHA" -m "Frozen G-Set/SNAP eight-VM source $GITHUB_SHA"
+            git push origin "refs/tags/$source_tag"
+          fi
+
+          manifest="$(python - <<'PY'
+          import json, os
+          payload = {
+              "campaign_id": os.environ["CAMPAIGN_ID"],
+              "source_commit_sha": os.environ["GITHUB_SHA"],
+              "publication_branch": os.environ["PUBLICATION_BRANCH"],
+              "base_branch": os.environ["BASE_BRANCH"],
+              "software_stack_sha256": os.environ["SOFTWARE_STACK_SHA256"],
+              "machine_worker_map": json.loads(os.environ["MACHINE_WORKER_MAP_JSON"]),
+          }
+          print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+          PY
+          )"
+          preflight_tag="hyperplane-sweep-$CAMPAIGN_ID-gset-snap-preflight"
+          if git rev-parse -q --verify "refs/tags/$preflight_tag" >/dev/null; then
+            existing_commit="$(git rev-parse "$preflight_tag^{commit}")"
+            existing_message="$(git for-each-ref --format='%(contents)' "refs/tags/$preflight_tag")"
+            existing_manifest="$(printf '%s' "$existing_message" | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin), sort_keys=True, separators=(",", ":")))' )"
+            if [[ "$existing_commit" != "$GITHUB_SHA" || "$existing_manifest" != "$manifest" ]]; then
+              echo "The existing preflight tag $preflight_tag has a different source, host map, base branch or Python/CUDA environment. Use a new sequential campaign ID." >&2
+              exit 2
+            fi
+          else
+            git tag -a "$preflight_tag" "$GITHUB_SHA" -m "$manifest"
+            git push origin "refs/tags/$preflight_tag"
           fi
 
   workers:
