@@ -106,6 +106,39 @@ jobs:
           }
           Write-Host "Verified logical CPU affinity: $affinity"
 
+      - name: Diagnose NVIDIA driver and CUDA runtime visibility
+        shell: powershell
+        run: |
+          $smiPath = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not $smiPath) {
+            $candidate = Join-Path $env:ProgramFiles "NVIDIA Corporation\NVSMI\nvidia-smi.exe"
+            if (Test-Path $candidate) { $smiPath = $candidate }
+          }
+          if (-not $smiPath) {
+            $candidate = Join-Path $env:SystemRoot "System32\nvidia-smi.exe"
+            if (Test-Path $candidate) { $smiPath = $candidate }
+          }
+          if ($smiPath) {
+            Write-Host "nvidia-smi path: $smiPath"
+            & $smiPath --query-gpu=name,driver_version,memory.total --format=csv,noheader
+            if ($LASTEXITCODE -ne 0) { Write-Warning "nvidia-smi could not query the installed GPU/driver." }
+          } else {
+            Write-Warning "nvidia-smi was not found in PATH or standard Windows locations; driver presence is not yet confirmed."
+          }
+          Write-Host "CUDA_PATH=$env:CUDA_PATH"
+          $cudaRoot = Join-Path $env:ProgramFiles "NVIDIA GPU Computing Toolkit\CUDA"
+          if (Test-Path $cudaRoot) {
+            Get-ChildItem -Path $cudaRoot -Filter "cudart64_*.dll" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          } else {
+            Write-Host "No system CUDA Toolkit directory found at $cudaRoot"
+          }
+          $envCudaBin = Join-Path $env:HYPERPLANE_SWEEP_CONDA_PREFIX "Library\bin"
+          if (Test-Path $envCudaBin) {
+            Get-ChildItem -Path $envCudaBin -Filter "cudart64_*.dll" -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import ctypes.util, os; print('python_cudart_lookup=' + str(ctypes.util.find_library('cudart'))); print('cuda_path=' + str(os.environ.get('CUDA_PATH')))"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect CUDA runtime visibility from the Conda environment." }
+
       - name: Require physical NVIDIA CUDA from the Conda environment
         shell: powershell
         run: |
