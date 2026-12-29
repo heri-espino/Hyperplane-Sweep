@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import traceback
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -598,10 +599,12 @@ def _run_campaign_in_directory(args, protocol, protocol_raw, records, run_dir, s
             except Exception as exc:
                 graph_root.mkdir(parents=True, exist_ok=True)
                 failure = {"graph": rec["name"], "error_type": type(exc).__name__,
-                           "error": str(exc), "captured_at_utc": datetime.now(timezone.utc).isoformat()}
+                           "error": str(exc), "traceback": traceback.format_exc(),
+                           "captured_at_utc": datetime.now(timezone.utc).isoformat()}
                 event_callback("graph_failed", graph=rec["name"],
                                error_type=type(exc).__name__, error=str(exc))
                 atomic_json(graph_root / "failure.json", failure)
+                print(failure["traceback"], file=sys.stderr, flush=True)
                 item["status"] = "failed"
                 item["failure"] = failure
             _write_manifest(manifest_path, manifest)

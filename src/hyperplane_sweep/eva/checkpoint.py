@@ -12,7 +12,9 @@ def save_checkpoint(folder,y,state):
     mm=np.lib.format.open_memmap(temp,mode='w+',dtype=y.dtype,shape=y.shape)
     for i in range(0,len(y),4096): mm[i:i+4096]=y[i:i+4096]
     mm.flush(); del mm
-    with open(temp,'rb') as f: os.fsync(f.fileno())
+    # Windows _commit (os.fsync) requires a writable descriptor.
+    # The memmap is already flushed and closed; reopen without truncating.
+    with open(temp,'r+b') as f: os.fsync(f.fileno())
     os.replace(temp,dest)
     atomic_json(receipt,{'slot':slot,'sha256':sha256(dest),'state':state})
 

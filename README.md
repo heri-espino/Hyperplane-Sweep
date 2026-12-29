@@ -523,9 +523,9 @@ The first integration pilot is orchestrated by `.github/workflows/gset-pcag103a0
 
 The pilot records an immutable source receipt (commit/tree SHA and protocol, Conda, pip and hardware hashes) without requiring a remote Git tag. It registers the existing Conda `Library/bin` and related DLL directories in each Python process before importing Numba CUDA. It requires a physical NVIDIA GPU, 32 available logical CPUs, `NUMBA_NUM_THREADS=32` and `OPENBLAS_NUM_THREADS=1`. If the CUDA preflight fails, no graph execution is permitted.
 
-The worker uses an eight-worker campaign identity and worker index 0, solves EVA once at the prescribed G-Set rank, runs all six methods for seed 0, independently verifies the result, and publishes one complete graph bundle atomically to `main` under `results/gset/experiment001/graphs/G1/`. The workflow fetches the published bundle back and verifies its artifact checksums, then re-solves EVA and replays the six methods. The pilot is an infrastructure/reproducibility test, not the definitive 31-seed cohort.
+The worker uses an eight-worker campaign identity and worker index 0, solves EVA once at the prescribed G-Set rank, runs all six methods for seed 0, independently verifies the result, and publishes one complete graph bundle atomically to `main` under `results/gset/experiment003/graphs/G1/`. The workflow fetches the published bundle back and verifies its artifact checksums, then re-solves EVA and replays the six methods. The pilot is an infrastructure/reproducibility test, not the definitive 31-seed cohort.
 
-After this pilot passes, the full G-Set campaign uses `experiment002` and all 71 graphs with seed IDs 0–30. SNAP uses its own benchmark-scoped campaign. No BiqMac experiment is authorized by this workflow.
+The failed experiment001 campaign manifest and its artifact are retained; the corrected integration pilot uses experiment003. After this pilot passes, the full G-Set campaign uses `experiment002` and all 71 graphs with seed IDs 0–30. SNAP uses its own benchmark-scoped campaign. No BiqMac experiment is authorized by this workflow.
 
 
 ## Simple graph-selection entry point (G-Set/SNAP)
