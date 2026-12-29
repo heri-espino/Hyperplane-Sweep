@@ -44,7 +44,7 @@ jobs:
         run: python -m compileall -q src
 
   pcag103a13-pilot:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
     name: One-graph GSet pilot on PCAG103A-13
     needs: cpu-validation
     runs-on: [self-hosted, Windows, X64]
