@@ -1,0 +1,64 @@
+name: Recover G4 integration checkout on VM 15
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/recover-g4-integration.yml]
+permissions:
+  contents: read
+concurrency:
+  group: recover-g4-integration
+  cancel-in-progress: false
+jobs:
+  preserve:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: [self-hosted, Windows, X64, '15']
+    timeout-minutes: 10
+    steps:
+      - name: Preserve only the two known untracked infrastructure directories
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:COMPUTERNAME -ine "PCAG103A-15" -or $env:RUNNER_NAME -ine "pcag103a-15--hyperplane-sweep") { throw "Unexpected runner." }
+          $root = $env:GITHUB_WORKSPACE
+          $git = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep\Library\bin\git.exe"
+          if (-not (Test-Path -LiteralPath $git -PathType Leaf)) { throw "Provisioned Git missing." }
+          $env:PATH = (Split-Path $git -Parent) + ";" + $env:PATH
+          $head = & $git -C $root rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -ne "cba1986e27a80c1c465701583629541bdec8bd4c") { throw "Unexpected existing source revision; refusing to move anything." }
+          $status = @(& $git -C $root status --porcelain)
+          if ($LASTEXITCODE -ne 0) { throw "Cannot inspect checkout." }
+          $allowed = @("?? preflight-source/","?? provisioning-source/")
+          if (@($status | Where-Object { $_ -notin $allowed }).Count -ne 0) { throw "Unexpected changes; preserve and investigate manually." }
+          $backup = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\preserved-infrastructure-checkouts\$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          foreach ($name in @("preflight-source","provisioning-source")) {
+            $path = Join-Path $root $name
+            if (Test-Path -LiteralPath $path) {
+              if ("?? $name/" -notin $status) { throw "Not confirmed untracked: $name" }
+              $item = Get-Item -LiteralPath $path -Force
+              if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected directory type: $name" }
+              New-Item -ItemType Directory -Force -Path $backup | Out-Null
+              Move-Item -LiteralPath $path -Destination (Join-Path $backup $name)
+              Write-Host "Preserved $name at $backup"
+            }
+          }
+          $remaining = @(& $git -C $root status --porcelain)
+          if ($LASTEXITCODE -ne 0 -or $remaining.Count -ne 0) { throw "Checkout remains dirty." }
+          Write-Host "Original source is clean. No data deleted or scientific settings changed."
+  retry:
+    needs: preserve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Retry only original failed G4 job at its original source SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          job=$(gh api repos/heri-espino/Hyperplane-Sweep/actions/jobs/162346561242)
+          jq -e '.run_id == 52478228417 and .head_sha == "cba1986e27a80c1c465701583629541bdec8bd4c" and .name == "G4 on PCAG103A-15" and .conclusion == "failure"' <<<"$job"
+          gh api --method POST repos/heri-espino/Hyperplane-Sweep/actions/jobs/162346561242/rerun
+          echo 'Requested retry of G4 only.'
