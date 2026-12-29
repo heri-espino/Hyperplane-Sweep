@@ -58,20 +58,40 @@ jobs:
       PYTHONPATH: ${{ github.workspace }}/src
       HYPERPLANE_SWEEP_SOURCE_SHA: ${{ github.sha }}
     steps:
+      - name: Confirm host and expose provisioned user-scope Git before checkout
+        shell: powershell
+        run: |
+          if ($env:COMPUTERNAME -ine "PCAG103A-02" -or $env:RUNNER_NAME -ine "pcag103a-02--hyperplane-sweep") { throw "Unexpected runner identity." }
+          $prefix = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep"
+          if (-not (Test-Path -LiteralPath (Join-Path $prefix "conda-meta"))) { throw "Expected provisioned VM 02 Conda prefix is missing; run main provisioning first." }
+          $candidates = @("Library\bin","Library\mingw-w64\bin","Library\usr\bin","Scripts") | ForEach-Object { Join-Path $prefix $_ }
+          $gitDir = @($candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ "git.exe") }) | Select-Object -First 1
+          if (-not $gitDir) { throw "Conda-managed Git is not installed; run main provisioning first." }
+          $paths = @($gitDir) + @($candidates | Where-Object { $_ -ne $gitDir -and (Test-Path -LiteralPath $_) })
+          $env:PATH = ($paths -join ";") + ";" + $env:PATH
+          $version = & (Join-Path $gitDir "git.exe") --version
+          if ($LASTEXITCODE -ne 0 -or -not ($version -match '^git version ')) { throw "Provisioned Git executable failed." }
+          Write-Host $version
+          $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          # GITHUB_PATH prepends later entries first. Write in reverse priority.
+          [array]::Reverse($paths)
+          foreach ($directory in $paths) {
+            [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$directory$([Environment]::NewLine)", $utf8NoBom)
+          }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           clean: false
 
-      - name: Confirm exact PCAG103A-02 host before touching Conda
+      - name: Require real Git checkout at pinned source revision
         shell: powershell
         run: |
-          $machine = $env:COMPUTERNAME
-          Write-Host "Runner machine: $machine"
-          if ($machine -notmatch '(?i)^PCAG103A-02$') {
-            throw "Refusing to inspect or modify Conda: expected PCAG103A-02, got $machine"
-          }
+          $inside = git rev-parse --is-inside-work-tree
+          if ($LASTEXITCODE -ne 0 -or $inside -ne "true") { throw "Checkout is not a Git worktree." }
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sha -ne $env:HYPERPLANE_SWEEP_SOURCE_SHA) { throw "Unexpected source revision." }
 
       - name: Locate existing user Conda installation and environment
         shell: powershell
@@ -84,7 +104,10 @@ jobs:
           $envListOutput = & $condaBat env list --json
           if ($LASTEXITCODE -ne 0) { throw "Unable to query the runner account's Conda environments." }
           $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
-          $envPrefix = $envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" } | Select-Object -First 1
+          $matches = @($envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" })
+          if ($matches.Count -ne 1) { throw "Expected exactly one provisioned project environment." }
+          $envPrefix = $matches[0]
+          if ($envPrefix -ine (Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep")) { throw "Selected prefix does not match the provisioned Git prefix." }
           if (-not $envPrefix) {
             throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it using the main-branch Provision Windows experiment environments workflow, then retry."
           }
