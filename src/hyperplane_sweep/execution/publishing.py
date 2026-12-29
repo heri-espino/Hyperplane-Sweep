@@ -46,9 +46,10 @@ def graph_result_path(benchmark: str, campaign_id: str, graph_id: int, name: str
 
 def gset_integration_paths(benchmark, campaign_id, name):
     """One approved integration experiment; graph-specific runtime receipts."""
-    if benchmark != "gset" or campaign_id != "experiment004" or not re.fullmatch(r"G(?:[1-9]|10)", name):
-        raise ValueError("Integration layout is reserved for G1-G10 in G-Set experiment004")
-    return f"experiments/gset/_provenance/{name}.json", f"experiments/gset/{name}"
+    if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005") or not re.fullmatch(r"G(?:[1-9]|10)", name):
+        raise ValueError("Descriptive layout is reserved for approved G-Set G1-G10 trials")
+    root = "experiments/gset" if campaign_id == "experiment004" else "experiments/gset/iterations1000-patience100-seeds31"
+    return f"{root}/_provenance/{name}.json", f"{root}/{name}"
 
 
 def assign_static_shard(records, worker_index: int, worker_count: int):

@@ -135,7 +135,7 @@ def _build_configs(benchmark, args, protocol):
             for name in ("patience_iterations", "patience_seconds", "rounding_max_seconds")
         ):
             raise ValueError(
-                "G-Set/SNAP protocol v7 fixes iteration-only stopping in configs/protocol.yaml; "
+                "G-Set/SNAP protocol fixes iteration-only stopping in configs/protocol.yaml; "
                 "stopping overrides require a new protocol and campaign ID."
             )
         rounding = RoundingConfig(
@@ -308,7 +308,7 @@ def run_campaign(args):
     else:
         if args.seeds < 1 or args.seeds > protocol_seed_count:
             raise ValueError(
-                f"Requested {args.seeds} seeds; protocol-v7 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
+                f"Requested {args.seeds} seeds; protocol-v8 permits 1 to {protocol_seed_count} seeds, using IDs beginning at 0. "
                 "A larger cohort requires a separately reviewed protocol version."
             )
         seed_ids = list(range(args.seeds))

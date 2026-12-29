@@ -130,3 +130,7 @@ All ten active hosts passed Git and physical CUDA provisioning in run 5247330474
 ## Ten-machine G-Set experiment
 
 Owner explicitly requests one descriptive experiment, not separate numbered campaigns. See experiments/gset/README.md. Shared experiment004, G1–G10 assigned to ten distinct hosts. Each result uses experiments/gset/Gi/; runtime receipts under _provenance/ distinguish host-specific identities without misrepresenting environment homogeneity. Original production paths and gate remain unchanged. EVA GPU timing accumulator corrected. Seed 0 only for integration test; definitive 31-seed experiment002 unchanged. No BiqMac or VM 13.
+
+## Current G-Set protocol v8 — owner-approved
+
+The G1–G10 seed-0 integration completed on all ten VMs, including G4 recovery, run 52478228417. The new trial is experiment005: 31 paired seeds 0–30, patience 100, cap 1,000 native iterations, fixed-point early stop where implemented. EVA and numerical kernels unchanged. SNAP retains v7 stopping parameters (10 / 500000); no SNAP/BiqMac execution. Results publish to experiments/gset/iterations1000-patience100-seeds31/Gi/; previous experiment004 remains immutable. No full 71-graph run has been authorized in this step. Per-graph environment locks are retained; do not claim homogeneous cross-machine reproducibility until exact shared locks match. See the trial README.

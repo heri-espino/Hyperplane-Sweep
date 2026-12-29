@@ -24,7 +24,8 @@ def test_dry_run_reports_cuda_mandatory_without_starting_campaign(capsys):
     assert payload["cpu_fallback"] is False
     assert payload["rounding_workers"] == 32
     assert payload["stopping_policy"]["regime"] == "patience"
-    assert payload["stopping_policy"]["iteration_patience"] == 10
+    assert payload["stopping_policy"]["iteration_patience"] == 100
+    assert payload["stopping_policy"]["max_iterations"] == 1000
     assert payload["stopping_policy"]["patience_seconds"] is None
     assert payload["stopping_policy"]["maximum_seconds"] is None
     assert payload["execution_enabled_by_dry_run"] is False

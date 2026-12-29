@@ -9,6 +9,9 @@ from hyperplane_sweep.execution.publishing import gset_integration_paths
 def test_integration_paths():
     assert gset_integration_paths("gset", "experiment004", "G1") == (
         "experiments/gset/_provenance/G1.json", "experiments/gset/G1")
+    assert gset_integration_paths("gset", "experiment005", "G1") == (
+        "experiments/gset/iterations1000-patience100-seeds31/_provenance/G1.json",
+        "experiments/gset/iterations1000-patience100-seeds31/G1")
     for args in [("snap_dimacs10", "experiment004", "G1"),
                  ("gset", "experiment002", "G1"),
                  ("gset", "experiment004", "../G1")]:

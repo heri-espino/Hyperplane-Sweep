@@ -352,7 +352,7 @@ def test_campaign_rejects_start_count_above_active_protocol(tmp_path):
         patience_iterations=None, patience_seconds=None,
         biqmac_max_seconds=300.0, monitor_interval_seconds=1.0,
     )
-    with pytest.raises(ValueError, match="protocol-v7 permits 1 to 31"):
+    with pytest.raises(ValueError, match="protocol-v8 permits 1 to 31"):
         campaign.run_campaign(args)
 
 

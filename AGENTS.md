@@ -2,7 +2,7 @@
 
 ## Repository-first workflow
 
-Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v7. Do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
+Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all files under `docs/`, `configs/protocol.yaml`, the relevant source modules and tests. Preserve the current scientific protocol unless the owner explicitly approves a new protocol. The active development branch uses protocol v8. Do not back-port it to main without approval. Keep the repository tree clean: do not add archived protocols, old package inventories, superseded validation reports, abandoned experiments or compatibility entry points.
 
 ## Canonical scientific protocol
 
@@ -10,7 +10,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - One EVA factor is solved per graph and shared by GW, KMeansNM, HS, CHS, PHS32 and PHS96.
 - G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100. Never silently change rank or precision.
 - All six methods share each seed's initial normal and partition. Proposal/fallback RNG streams are method-specific and keyed by stable integer codes; do not use Python `hash()`.
-- G-Set/SNAP protocol v7 uses iteration-only stopping: 10 consecutive non-improving native iterations for GW/HS/CHS/PHS32/PHS96, KMeansNM fixed point, and a 500,000-iteration ceiling. Wall time is measured but never determines scientific stopping. BiqMac retains its separate 178-entry published-optimum/300-second policy and is excluded from the current G-Set/SNAP campaign.
+- G-Set protocol v8 uses iteration-only stopping: 100 consecutive non-improving native iterations or 1,000 native iterations maximum, with early fixed-point stopping for KMeansNM. SNAP retains 10 and 500,000. Wall time is measured but never determines scientific stopping. BiqMac retains its separate 178-entry published-optimum/300-second policy and is excluded from the current G-Set/SNAP campaign.
 - EVA convergence requires the objective-window, maximum angular update, unit-norm and stationarity criteria in the README/protocol. A sweep limit is not convergence.
 
 ## Mandatory production GPU policy
@@ -78,3 +78,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 ## Approved integration experiment layout
 
 Owner authorized one shared experiment004 for ten G-Set host integration checks, descriptive paths experiments/gset/G1 through G10, per-graph runtime receipt in experiments/gset/_provenance. These are individual graph tasks of one diagnostic experiment, not a shared homogeneous production cohort. Keep strict per-host source/clock/lock/CUDA/CPU/verification checks and original production worker identity. Do not relax production release gate or overwrite completed bundles. See experiments/gset/README.md.
+
+## Current G-Set protocol v8 — owner-approved
+
+The G1–G10 seed-0 integration completed on all ten VMs, including G4 recovery, run 52478228417. The new trial is experiment005: 31 paired seeds 0–30, patience 100, cap 1,000 native iterations, fixed-point early stop where implemented. EVA and numerical kernels unchanged. SNAP retains v7 stopping parameters (10 / 500000); no SNAP/BiqMac execution. Results publish to experiments/gset/iterations1000-patience100-seeds31/Gi/; previous experiment004 remains immutable. No full 71-graph run has been authorized in this step. Per-graph environment locks are retained; do not claim homogeneous cross-machine reproducibility until exact shared locks match. See the trial README.

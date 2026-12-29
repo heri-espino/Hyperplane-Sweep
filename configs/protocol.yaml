@@ -1,6 +1,6 @@
-# Active development protocol v7 for Hyperplane-Sweep 0.8.1.dev0.
-protocol_id: hyperplane-sweep-protocol-v7
-status: deterministic_gset_snap_pilot_pending_physical_gpu_validation
+# Active G-Set protocol v8 for Hyperplane-Sweep 0.8.1.dev0.
+protocol_id: hyperplane-sweep-protocol-v8
+status: gset_31_seed_patience100_iterations1000_trial
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -77,8 +77,8 @@ rounding:
   blas_threads: 1
   gset:
     regime: patience
-    iteration_patience: 10
-    max_iterations: 500000
+    iteration_patience: 100
+    max_iterations: 1000
   snap_dimacs10:
     regime: patience
     iteration_patience: 10

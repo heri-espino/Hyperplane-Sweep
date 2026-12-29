@@ -1,7 +1,7 @@
 # Determinism and reproducibility contract
 
 **Applies to:** G-Set and SNAP/DIMACS10 campaigns under
-`hyperplane-sweep-protocol-v7`.
+`hyperplane-sweep-protocol-v8` (v7 archived at its original source SHA).
 
 BiqMac is explicitly outside the current G-Set/SNAP pilot and is not fetched,
 solved, or published by its workflow.
@@ -96,12 +96,7 @@ The fixed method set is GW, KMeansNM, HS, CHS, PHS32 and PHS96.
 - Candidate results are reduced in proposal order, not thread-completion order.
 - All methods share the same seed-specific initial partition.
 
-For G-Set and SNAP/DIMACS10:
-
-- GW, HS, CHS, PHS32 and PHS96 stop after **10 consecutive native iterations
-  without an incumbent improvement**.
-- KMeansNM stops when its labels reach a fixed point.
-- The fixed iteration ceiling is 500,000.
+For G-Set v8, patience is **100 consecutive native iterations without incumbent improvement**, with a fixed ceiling of **1,000**. SNAP/DIMACS10 retains patience 10 and ceiling 500,000. KMeansNM additionally stops when its labels reach a fixed point.
 - Wall-clock time is measured for reporting, but it does not decide scientific
   stopping. A GitHub Actions timeout or VM shutdown interrupts an execution;
   it does not turn a partial trajectory into a completed result.
@@ -201,3 +196,7 @@ original worker is confirmed stopped.
 Do not mix the one-seed pilot with the full 31-seed cohort in statistical
 analysis. Do not reuse an experiment ID with a different graph selection,
 seed cohort, source, protocol, hardware or software identity.
+
+## Current G-Set protocol v8 — owner-approved
+
+The G1–G10 seed-0 integration completed on all ten VMs, including G4 recovery, run 52478228417. The new trial is experiment005: 31 paired seeds 0–30, patience 100, cap 1,000 native iterations, fixed-point early stop where implemented. EVA and numerical kernels unchanged. SNAP retains v7 stopping parameters (10 / 500000); no SNAP/BiqMac execution. Results publish to experiments/gset/iterations1000-patience100-seeds31/Gi/; previous experiment004 remains immutable. No full 71-graph run has been authorized in this step. Per-graph environment locks are retained; do not claim homogeneous cross-machine reproducibility until exact shared locks match. See the trial README.

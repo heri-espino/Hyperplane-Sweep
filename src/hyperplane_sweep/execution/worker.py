@@ -240,8 +240,14 @@ def run_worker(args):
     )
     integration_target = None
     if getattr(args, "gset_integration", False):
-        if len(records) != 1 or len(assigned) != 1 or seed_ids != [0] or args.worker_index != 0 or args.fetch_missing:
-            raise ValueError("G-Set integration requires one bundled graph, seed 0, worker index 0, no fetch")
+        expected = {"experiment004": ("hyperplane-sweep-protocol-v7", [0]),
+                    "experiment005": ("hyperplane-sweep-protocol-v8", list(range(31)))}
+        expected_protocol, expected_seeds = expected.get(args.campaign_id, (None, None))
+        if (len(records) != 1 or len(assigned) != 1 or seed_ids != expected_seeds
+                or protocol["protocol_id"] != expected_protocol
+                or args.worker_index != 0 or args.fetch_missing
+                or int(args.master_seed) != 2026 or int(args.threads) != 32):
+            raise ValueError("Descriptive G-Set trials require their frozen protocol, exact seeds, one bundled graph, index 0, master 2026 and 32 threads")
         receipt_path, integration_target = gset_integration_paths(args.benchmark, args.campaign_id, assigned[0].name)
         campaign_path = Path(receipt_path)
     else:
@@ -264,6 +270,8 @@ def run_worker(args):
             "rounding_workers": int(args.threads),
             "required_eva_backend": "cuda", "cpu_fallback": False,
             "expected_trajectories_per_graph": len(seed_ids) * len(METHODS),
+            "protocol_id": protocol["protocol_id"],
+            "rounding_config": campaign_doc["rounding_config"],
             "publication_branch": args.branch,
         }
 

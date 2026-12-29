@@ -41,9 +41,9 @@ def _run_parser(sub):
     p.add_argument("--eva-checkpoint-seconds", type=float, default=300.0)
     p.add_argument("--rounding-checkpoint-rounds", "--rounding-checkpoint-iterations", dest="rounding_checkpoint_rounds", type=int, default=10, help="Checkpoint after this many native iterations")
     p.add_argument("--rounding-checkpoint-seconds", type=float, default=30.0)
-    p.add_argument("--rounding-max-seconds", type=float, default=None, help="Override time-based stopping only for protocols that define a time budget; forbidden by G-Set/SNAP protocol v7")
+    p.add_argument("--rounding-max-seconds", type=float, default=None, help="Override time-based stopping only for protocols that define a time budget; forbidden by G-Set/SNAP protocol")
     p.add_argument("--patience-iterations", type=int, default=None,
-                   help="Override G-Set/SNAP no-improvement iteration patience (default: 10)")
+                   help="Stopping override (not allowed for the frozen G-Set/SNAP protocol)")
     p.add_argument("--patience-seconds", type=float, default=None,
                    help="Override G-Set/SNAP no-improvement elapsed-time patience (default: 60)")
     p.add_argument("--biqmac-max-seconds", type=float, default=None,
@@ -57,7 +57,7 @@ def _worker_parser(sub):
     p.add_argument("--benchmark", required=True, choices=["gset", "snap_dimacs10", "biqmac"])
     p.add_argument("--graphs", default="all", help="Same selected graph set on all workers; default all")
     p.add_argument("--campaign-id", default="experiment001", help="Shared sequential campaign ID, e.g. experiment001")
-    p.add_argument("--gset-integration", action="store_true", help="Approved experiment004 descriptive G-Set integration layout")
+    p.add_argument("--gset-integration", action="store_true", help="Approved descriptive G-Set trial layout")
     p.add_argument("--worker-id", default=None, help="Stable VM label; defaults to hostname")
     p.add_argument("--worker-index", type=int, default=0, help="Zero-based worker index (0..worker-count-1)")
     p.add_argument("--worker-count", type=int, default=8, help="Total number of statically assigned workers (default: 8)")
@@ -158,7 +158,7 @@ def main(argv=None):
             for name in ("patience_iterations", "patience_seconds", "rounding_max_seconds")
         ):
             raise ValueError(
-                "G-Set/SNAP protocol v7 fixes iteration-only stopping; stopping overrides require a new protocol and campaign ID."
+                "G-Set/SNAP protocol fixes iteration-only stopping; stopping overrides require a new protocol and campaign ID."
             )
         if args.dry_run:
             from ..execution.campaign import PROTOCOL_PATH
