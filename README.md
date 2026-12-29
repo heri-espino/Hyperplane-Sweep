@@ -87,13 +87,15 @@ $env:CONDA_DLL_SEARCH_MODIFICATION_ENABLE = "1"
 # VM 01; repeat with unique worker IDs and indices 0..7.
 conda run --no-capture-output --name hyperplane-sweep hyperplane-sweep worker --benchmark gset --campaign-id experiment001 `
   --graphs all --worker-id VM01 --worker-index 0 `
-  --worker-count 8 --threads 32 --branch results/experiment001-gset-snap `
+  --worker-count 8 --threads 32 --local-root "$env:LOCALAPPDATA\Hyperplane-Sweep\runs" `
+  --branch results/experiment001-gset-snap `
   --base-branch feature/eight-vm-gset-snap-campaign --fetch-missing
 
 # Then run the SNAP shard with the same worker index and shared options.
 conda run --no-capture-output --name hyperplane-sweep hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
   --graphs all --worker-id VM01 --worker-index 0 `
-  --worker-count 8 --threads 32 --branch results/experiment001-gset-snap `
+  --worker-count 8 --threads 32 --local-root "$env:LOCALAPPDATA\Hyperplane-Sweep\runs" `
+  --branch results/experiment001-gset-snap `
   --base-branch feature/eight-vm-gset-snap-campaign --fetch-missing
 ```
 

@@ -72,7 +72,7 @@ def _worker_args(
         master_seed=2026,
         threads=32,
         storage="resident",
-        local_root=ROOT / "runs",
+        local_root=Path(os.environ.get("LOCALAPPDATA", str(ROOT))) / "Hyperplane-Sweep" / "runs",
         remote="origin",
         branch=publication_branch,
         base_branch=base_branch,
