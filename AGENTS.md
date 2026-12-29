@@ -74,3 +74,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - Require eight distinct machine names and runner names, matching stable hardware/software fingerprints, the existing `hyperplane-sweep` Conda environment and explicit package lock, physical CUDA, synchronized Windows time, and 32 available/configured Numba workers.
 - Verify both G-Set and SNAP dry-run shards against the frozen registry-order `j % 8` assignment. A failed preflight must not start EVA or rounding.
 - The preflight must not install/update packages, require administrator access, fetch benchmark graphs, write experiment results or modify the publication branch.
+
+## Approved integration experiment layout
+
+Owner authorized one shared experiment004 for ten G-Set host integration checks, descriptive paths experiments/gset/G1 through G10, per-graph runtime receipt in experiments/gset/_provenance. These are individual graph tasks of one diagnostic experiment, not a shared homogeneous production cohort. Keep strict per-host source/clock/lock/CUDA/CPU/verification checks and original production worker identity. Do not relax production release gate or overwrite completed bundles. See experiments/gset/README.md.

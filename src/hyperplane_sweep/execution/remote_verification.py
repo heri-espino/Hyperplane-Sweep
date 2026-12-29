@@ -19,7 +19,7 @@ from ..eva import EVAConfig, solve_eva
 from ..random_streams import rng, seed_entropy, FACTOR, INITIAL, PROPOSAL, FALLBACK, ORDER
 from ..rounding import METHODS
 from ..benchmarks.identity import source_fingerprint
-from .publishing import GitHubPublisher, graph_result_path, verify_artifact_manifest, make_graph_identity
+from .publishing import GitHubPublisher, graph_result_path, verify_artifact_manifest, make_graph_identity, gset_integration_paths
 
 
 def _packed_labels(path, n):
@@ -42,6 +42,8 @@ def verify_published_graph(args):
                                 base_branch=args.base_branch,
                                 allow_non_github_remote=bool(getattr(args, "allow_non_github_remote", False)))
     campaign_path = f"results/{args.benchmark}/{args.campaign_id}/campaign.json"
+    if getattr(args, "gset_integration", False):
+        campaign_path, target = gset_integration_paths(args.benchmark, args.campaign_id, record.name)
     campaign = publisher.get_remote_json(campaign_path)
     if campaign is None:
         raise FileNotFoundError(f"Published campaign manifest is missing: {campaign_path}")

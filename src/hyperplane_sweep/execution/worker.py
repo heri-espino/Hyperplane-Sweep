@@ -27,7 +27,7 @@ from .campaign import (
 )
 from .publishing import (
     GitHubPublisher, assign_static_shard, graph_result_path, graph_slug,
-    build_graph_bundle, make_graph_identity,
+    build_graph_bundle, make_graph_identity, gset_integration_paths,
 )
 
 
@@ -238,7 +238,14 @@ def run_worker(args):
         args, records, protocol, protocol_raw, seed_ids,
         capture_runtime=not bool(args.dry_run),
     )
-    campaign_path = Path("results") / args.benchmark / args.campaign_id / "campaign.json"
+    integration_target = None
+    if getattr(args, "gset_integration", False):
+        if len(records) != 1 or len(assigned) != 1 or seed_ids != [0] or args.worker_index != 0 or args.fetch_missing:
+            raise ValueError("G-Set integration requires one bundled graph, seed 0, worker index 0, no fetch")
+        receipt_path, integration_target = gset_integration_paths(args.benchmark, args.campaign_id, assigned[0].name)
+        campaign_path = Path(receipt_path)
+    else:
+        campaign_path = Path("results") / args.benchmark / args.campaign_id / "campaign.json"
     if not args.dry_run:
         if not campaign_doc.get("source_commit_sha"):
             raise RuntimeError("Distributed publication requires a Git clone with a recorded source commit; do not run workers from an extracted ZIP")
@@ -291,7 +298,7 @@ def run_worker(args):
     published = []
     with CampaignLock(worker_root):
         for record in assigned:
-            target = graph_result_path(args.benchmark, args.campaign_id, record.graph_id, record.name)
+            target = integration_target or graph_result_path(args.benchmark, args.campaign_id, record.graph_id, record.name)
             remote_completion = publisher.get_graph_completion(target)
             if remote_completion is not None:
                 if remote_completion.get("campaign_identity_sha256") != campaign_identity:
