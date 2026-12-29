@@ -121,7 +121,7 @@ For SNAP, all eight workers use the same campaign options, changing only the ben
 ```powershell
 hyperplane-sweep worker --benchmark snap_dimacs10 --campaign-id experiment001 `
   --graphs all --worker-id vm01 --worker-index 0 `
-  --worker-count 6 --max-graphs 3 --threads 32 --fetch-missing
+  --worker-count 8 --max-graphs 3 --threads 32 --fetch-missing
 
 
 ```
@@ -141,7 +141,7 @@ If a worker is permanently lost, reassign its unfinished graphs only after confi
 ```powershell
 hyperplane-sweep worker --benchmark gset --campaign-id experiment002 `
   --graphs all --reassign-graphs G1,G7,G13 --worker-id RECOVERY-VM `
-  --worker-index 0 --worker-count 6 --fetch-missing
+  --worker-index 0 --worker-count 8 --fetch-missing
 ```
 
 Monitor published coverage from any cloned worker repository:
@@ -506,7 +506,7 @@ The v0.8.0 test suite was not executed during packaging; the validation receipt 
 Before modifying the algorithms or protocol, read [`AGENTS.md`](AGENTS.md), [`HANDOFF.md`](HANDOFF.md), [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md), [`docs/EXPERIMENTAL_PROTOCOL.md`](docs/EXPERIMENTAL_PROTOCOL.md), [`docs/REPRODUCIBILITY_AND_VERIFICATION.md`](docs/REPRODUCIBILITY_AND_VERIFICATION.md) and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
 
-## BiqMac published-optimum stopping (protocol v6)
+## BiqMac published-optimum stopping (separate policy; excluded from current campaign)
 
 The BiqMac reference registry at data/benchmarks/references/biqmac-reference-values.csv contains 178 values transcribed from the official Biq Mac Library Tables 6–10. Before a campaign, the registry loader requires exact agreement between all 178 archive filenames, family labels and vertex counts.
 
