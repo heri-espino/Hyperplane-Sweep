@@ -1,4 +1,4 @@
-name: GSet PCAG103A-13 deterministic pilot
+name: GSet PCAG103A-02 deterministic pilot
 # Protocol v7 pilot: G-Set G1, seed 0, six methods. BiqMac is excluded.
 # Pull requests run CPU validation only. The physical job requires manual dispatch
 # or the explicit [run-gset-pilot] commit token.
@@ -9,7 +9,7 @@ on:
     branches:
       - feature/gset-snap-deterministic-eight-vm
     paths:
-      - .github/workflows/gset-pcag103a13-pilot.yml
+      - .github/workflows/gset-pcag103a02-pilot.yml
   pull_request:
     branches:
       - feature/biqmac-published-optimum-stopping
@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: gset-pcag103a13-pilot-${{ github.event_name == 'pull_request' && 'cpu' || 'physical' }}
+  group: gset-pcag103a02-pilot-${{ github.event_name == 'pull_request' && 'cpu' || 'physical' }}
   cancel-in-progress: false
 
 jobs:
@@ -43,17 +43,18 @@ jobs:
       - name: Compile source tree
         run: python -m compileall -q src
 
-  pcag103a13-pilot:
+  pcag103a02-pilot:
     if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-gset-pilot]') }}
-    name: One-graph GSet pilot on PCAG103A-13
+    name: One-graph GSet pilot on PCAG103A-02
     needs: cpu-validation
-    # Dedicated PCAG103A-13 label; the hostname guard remains mandatory.
-    runs-on: [self-hosted, Windows, X64, '13']
+    # Dedicated PCAG103A-02 label; the hostname guard remains mandatory.
+    runs-on: [self-hosted, Windows, X64, '02']
     timeout-minutes: 360
     env:
       NUMBA_NUM_THREADS: '32'
       OPENBLAS_NUM_THREADS: '1'
       CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
       PYTHONPATH: ${{ github.workspace }}/src
       HYPERPLANE_SWEEP_SOURCE_SHA: ${{ github.sha }}
     steps:
@@ -63,13 +64,13 @@ jobs:
           fetch-depth: 0
           clean: false
 
-      - name: Confirm exact PCAG103A-13 host before touching Conda
+      - name: Confirm exact PCAG103A-02 host before touching Conda
         shell: powershell
         run: |
           $machine = $env:COMPUTERNAME
           Write-Host "Runner machine: $machine"
-          if ($machine -notmatch '(?i)^PCAG103A-13$') {
-            throw "Refusing to inspect or modify Conda: expected PCAG103A-13, got $machine"
+          if ($machine -notmatch '(?i)^PCAG103A-02$') {
+            throw "Refusing to inspect or modify Conda: expected PCAG103A-02, got $machine"
           }
 
       - name: Locate existing user Conda installation and environment
@@ -85,7 +86,7 @@ jobs:
           $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
           $envPrefix = $envList.envs | Where-Object { (Split-Path $_ -Leaf) -ieq "hyperplane-sweep" } | Select-Object -First 1
           if (-not $envPrefix) {
-            throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it with install.bat under this account, then retry."
+            throw "The existing hyperplane-sweep Conda environment is not visible to the runner account. Provision it using the main-branch Provision Windows experiment environments workflow, then retry."
           }
           $localRoot = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\runs"
           $verificationRoot = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\verification"
@@ -98,11 +99,11 @@ jobs:
           Write-Host "Using existing Conda environment: $envPrefix"
           Write-Host "Persistent checkpoint root: $localRoot"
 
-      - name: Prepare the existing Conda environment with CUDA 13.2
+      - name: Install only the pinned project source into the provisioned environment
         shell: powershell
         run: |
-          & .\scripts\prepare_pcag103a13_conda.ps1 -CondaBat "$env:HYPERPLANE_SWEEP_CONDA_BAT" -EnvironmentPrefix "$env:HYPERPLANE_SWEEP_CONDA_PREFIX"
-          if (-not $?) { throw "PCAG103A-13 Conda environment preparation failed." }
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -m pip install --no-deps --no-build-isolation -e .
+          if ($LASTEXITCODE -ne 0) { throw "Project installation failed. Use the main-branch provisioning workflow first." }
 
       - name: Verify Conda interpreter and project dependencies
         shell: powershell
@@ -134,18 +135,6 @@ jobs:
           Write-Host "CUDA_PATH=$env:CUDA_PATH"
           $envCudaBin = Join-Path $env:HYPERPLANE_SWEEP_CONDA_PREFIX "Library\bin"
           if (Test-Path $envCudaBin) { Get-ChildItem -Path $envCudaBin -Filter "cudart64_*.dll" -File | Select-Object -ExpandProperty FullName }
-
-      - name: Require physical CUDA using the project's Windows DLL loader
-        shell: powershell
-        run: |
-          $probe = @'
-          from hyperplane_sweep.eva.windows_dll import configure_conda_dll_search
-          print("registered_conda_dll_directories=" + repr(configure_conda_dll_search()))
-          from hyperplane_sweep.eva.backend_selection import require_physical_cuda
-          print("physical_cuda_preflight=" + repr(require_physical_cuda()))
-          '@
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $probe
-          if ($LASTEXITCODE -ne 0) { throw "Physical NVIDIA CUDA preflight failed. No graph execution is permitted." }
 
       - name: Compile and execute a physical CUDA smoke kernel
         shell: powershell
@@ -206,7 +195,7 @@ jobs:
       - name: Inspect the exact G1 seed-0 eight-worker plan
         shell: powershell
         run: |
-          $planText = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark gset --graphs G1 --campaign-id experiment001 --worker-id PCAG103A-13 --worker-index 0 --worker-count 8 --max-graphs 1 --seed-ids 0 --master-seed 2026 --threads 32 --branch main --base-branch main --fetch-missing --dry-run
+          $planText = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark gset --graphs G1 --campaign-id experiment001 --worker-id PCAG103A-02 --worker-index 0 --worker-count 8 --max-graphs 1 --seed-ids 0 --master-seed 2026 --threads 32 --branch main --base-branch main --fetch-missing --dry-run
           if ($LASTEXITCODE -ne 0) { throw "GSet worker dry-run failed." }
           $plan = [string]::Join([Environment]::NewLine, $planText) | ConvertFrom-Json
           if ($plan.assigned_graphs.Count -ne 1 -or $plan.assigned_graphs[0] -ne "G1") { throw "Unexpected graph assignment in worker dry-run." }
@@ -224,7 +213,7 @@ jobs:
       - name: Execute and atomically publish G1
         shell: powershell
         run: |
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark gset --graphs G1 --campaign-id experiment001 --worker-id PCAG103A-13 --worker-index 0 --worker-count 8 --max-graphs 1 --seed-ids 0 --master-seed 2026 --threads 32 --branch main --base-branch main --fetch-missing --local-root $env:HYPERPLANE_SWEEP_LOCAL_ROOT
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX hyperplane-sweep worker --benchmark gset --graphs G1 --campaign-id experiment001 --worker-id PCAG103A-02 --worker-index 0 --worker-count 8 --max-graphs 1 --seed-ids 0 --master-seed 2026 --threads 32 --branch main --base-branch main --fetch-missing --local-root $env:HYPERPLANE_SWEEP_LOCAL_ROOT
           if ($LASTEXITCODE -ne 0) { throw "G1 execution or atomic publication failed." }
 
       - name: Verify remote publication and replay EVA plus all six methods
@@ -262,6 +251,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pcag103a-13-gset-experiment001
+          name: pcag103a-02-gset-experiment001
           path: ${{ runner.temp }}/pcag-gset-pilot-artifact/**
           if-no-files-found: warn

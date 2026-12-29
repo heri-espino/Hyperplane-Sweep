@@ -42,8 +42,8 @@ The owner-provided labels are stored in [runner-targets.json](../configs/hardwar
 
 | Worker index | Expected machine | Custom label |
 |---:|---|---|
-| 0 | PCAG103A-13 | 13 |
-| 1 | PCAG103A-02 | 02 |
+| 0 | PCAG103A-02 | 02 |
+| 1 | Unassigned | — |
 | 2 | PCAG103A-08 | 08 |
 | 3 | PCAG103A-21 | 21 |
 | 4 | PCAG103A-22 | 22 |
@@ -51,7 +51,7 @@ The owner-provided labels are stored in [runner-targets.json](../configs/hardwar
 | 6 | PCAG103A-15 | 15 |
 | 7 | PCAG103A-03 | 03 |
 
-The workflow `.github/workflows/gset-snap-vm-preflight.yml` schedules only the registered targets on the exact custom labels. It validates the hostname and runner name before checkout, uses a separate checkout directory, invokes the existing Conda environment without installing or updating anything, and uploads one receipt per host. The aggregate gate requires eight valid receipts. Label 03 is now registered but its environment is not yet validated. Rerun the preflight after provisioning. G1 belongs to worker 0; G31 belongs to worker 6. No graph is solved by this workflow.
+The workflow `.github/workflows/gset-snap-vm-preflight.yml` schedules only the registered targets on the exact custom labels. It validates the hostname and runner name before checkout, uses a separate checkout directory, invokes the existing Conda environment without installing or updating anything, and uploads one receipt per host. The aggregate gate requires eight valid receipts. VM 13 is excluded by owner request; worker 1 is temporarily unassigned. The seven remaining hosts passed the main-branch standalone physical CUDA test. The workflow is manual until the new runner labels are confirmed and the static target map is completed. A smoke test alone is not the full release gate. G1 belongs to worker 0; G31 belongs to worker 6. No graph is solved by this workflow.
 
 Do not reuse a custom label. A label attached to more than one runner is not a unique machine selector. The aggregate validator independently checks that all eight jobs returned eight distinct machine names and eight distinct runner names.
 

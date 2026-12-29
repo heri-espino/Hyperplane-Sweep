@@ -1,11 +1,5 @@
 name: GSet SNAP physical runner preflight
 on:
-  push:
-    branches:
-      - feature/gset-snap-deterministic-eight-vm
-    paths:
-      - .github/workflows/gset-snap-vm-preflight.yml
-      - configs/hardware/runner-targets.json
   workflow_dispatch:
 
 permissions:
@@ -43,7 +37,7 @@ jobs:
               assert re.fullmatch(r"\d{2}", label)
               assert t["expected_machine_id"] == f"PCAG103A-{label}"
               assert t["expected_runner_name"] == f"pcag103a-{label}--hyperplane-sweep"
-          assert any(t["worker_index"] == 0 and t["runner_label"] == "13" for t in targets)
+          assert any(t["worker_index"] == 0 and t["runner_label"] == "02" for t in targets)
           assert any(t["worker_index"] == 6 and t["runner_label"] == "15" for t in targets)
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write("targets=" + json.dumps(targets, separators=(",", ":")) + "\n")
