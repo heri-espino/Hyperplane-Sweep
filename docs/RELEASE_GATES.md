@@ -38,7 +38,7 @@ An implemented feature or passing software test does not by itself close a scien
 - [ ] Verify each BiqMac method/seed stops on its first published-optimum hit, without stopping any other method or seed.
 - [ ] Verify a candidate cut exceeding the published target beyond tolerance fails as a reference/objective mismatch.
 - [ ] Verify G-Set and SNAP reference values never trigger early stopping.
-- [ ] Verify BiqMac stops only at a certified optimum, KMeansNM fixed point or 300-second cap.
+- [ ] Verify BiqMac stops only at its published optimum target, KMeansNM fixed point or 300-second cap; published target hits are not certified_optimum claims.
 
 ## Physical NVIDIA GPU validation
 
@@ -68,7 +68,7 @@ An implemented feature or passing software test does not by itself close a scien
 - [ ] Validate all 71 G-Set, all 15 SNAP/DIMACS10 and all 178 native BiqMac instances from a clean environment.
 - [ ] Verify MatrixMarket symmetry/weight semantics and parsed edge counts against official metadata.
 - [ ] Audit BiqMac archive licensing, graph identity, edge semantics and any available optimum certificates.
-- [ ] Classify references as certified optimum, best-known feasible or unavailable; never promote a best-known reference to a certificate without evidence.
+- [ ] Classify references as independently certified optimum, published optimum target, best-known feasible, unavailable or unverified; never promote a published/best-known value to an independently certified optimum.
 - [ ] Predeclare inferential endpoints, graph-level aggregation, missing-run treatment, confidence intervals, Holm family and equal-time horizons.
 - [ ] Complete independent audits, method contrasts, Holm correction, graph-level inference and figure/table rebuild from raw evidence.
 - [ ] Perform clean-machine reproduction from the frozen source commit, protocol snapshot, environment lock and published graph bundles.
