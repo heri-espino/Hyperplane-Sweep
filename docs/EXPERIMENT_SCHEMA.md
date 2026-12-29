@@ -1,4 +1,4 @@
-# Experiment artifact schema — protocol v3 and distributed graph bundles
+# Experiment artifact schema — protocol v4 and distributed graph bundles
 
 A distributed campaign is stored under `results/<benchmark>/experimentNNN/`. Its root contains a shared `campaign.json`; each completed graph is a separate atomic Git commit under `graphs/`. Worker-local run directories additionally contain EVA factors and active checkpoints, but those are deliberately excluded from the published bundle.
 
@@ -150,3 +150,12 @@ Rounding algorithm wall/CPU excludes JIT warm-up, checkpoint I/O and resume down
 3. **Deterministic trajectory replay:** optionally rerun selected/all methods to their recorded number of rounds, then compare candidate/incumbent cut traces, partition hashes and final partition. Replay deliberately ignores wall-time differences; time-based stopping can stop at a different round on a different machine/load.
 
 `hyperplane-sweep verify --run-dir ... --replay` replays all seed IDs. Use `--replay-seeds 0,15,30` to replay a selected audit subset. Full replay can be as expensive as the original rounding campaign.
+
+
+## Reference registry snapshot and optimum-target receipts (protocol v6)
+
+Every campaign root contains reference_registry.csv, an exact copy of the benchmark-specific reference CSV selected for that campaign. dataset_manifest.json records reference_registry_path, reference_registry_sha256 and reference_registry_snapshot. Resume and verification reject a missing, changed or checksum-mismatched reference registry.
+
+Each graph.json and method receipt preserves reference_cut, reference_status, reference_basis, reference_source_url, reference_table, reference_registry_sha256, stop_on_reference_optimum and reference_tolerance. The RoundingConfig identity records reference_target, stop_on_reference_target, reference_target_tolerance and source provenance.
+
+For BiqMac, a method receipt with stop_reason=published_optimum_reached must show that its own best_cut reached the published target within tolerance, that the trajectory stopped on the first target hit, and that certified_optimum_claimed is false. The six methods and 31 seeds remain independent trajectories. G-Set and SNAP references are descriptive and are not enabled as stopping targets.
