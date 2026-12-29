@@ -1,6 +1,7 @@
 name: GSet PCAG103A-13 deterministic pilot
 # Active-branch protocol v7 pilot. G-Set/SNAP stopping is iteration-only; all eight workers share frozen hardware/software fingerprints (preflight revision 2).
 # Only a commit explicitly marked [run-gset-pilot] may start the physical-GPU job.
+# The CPU regression gate is mandatory; the GPU job cannot be bypassed.
 # The pilot is GSet G1, seed 0, six methods. BiqMac is not part of this workflow.
 
 on:
