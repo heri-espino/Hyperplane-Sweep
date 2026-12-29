@@ -1,8 +1,8 @@
 # Hyperplane Sweep
 
-**Version:** 0.8.0
+**Version:** 0.8.1.dev0
 **Problem:** weighted Max-Cut with two parts (`k = 2`)
-**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default.
+**Active protocol:** [`configs/protocol.yaml`](configs/protocol.yaml) — 31 paired rounding seeds by default; protocol v6.
 
 Hyperplane Sweep solves a vector relaxation of weighted Max-Cut using EVA and then compares six rounding algorithms: **GW, KMeansNM, HS, CHS, PHS32 and PHS96**. The campaign runner performs EVA once per graph, reuses that factor across all seed IDs and methods, saves complete trajectories and provenance, and independently verifies the resulting cuts.
 
@@ -511,3 +511,12 @@ The v0.8.0 test suite was not executed during packaging; the validation receipt 
 - Implementation attribution and relevant scholarly references are maintained in [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md). The repository tree contains no development-history snapshots or superseded package inventories.
 
 Before modifying the algorithms or protocol, read [`AGENTS.md`](AGENTS.md), [`HANDOFF.md`](HANDOFF.md), [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md), [`docs/EXPERIMENTAL_PROTOCOL.md`](docs/EXPERIMENTAL_PROTOCOL.md), [`docs/REPRODUCIBILITY_AND_VERIFICATION.md`](docs/REPRODUCIBILITY_AND_VERIFICATION.md) and [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
+
+
+## BiqMac published-optimum stopping (protocol v6)
+
+The BiqMac reference registry at data/benchmarks/references/biqmac-reference-values.csv contains 178 values transcribed from the official Biq Mac Library Tables 6–10. Before a campaign, the registry loader requires exact agreement between all 178 archive filenames, family labels and vertex counts.
+
+For each graph, each method and each seed, the rounding runner checks the incumbent against the published optimum after initialization and after every completed native iteration. Reaching the target stops only that one method/seed trajectory; all other methods and seeds continue. If it is not reached, the trajectory stops at 300 active wall-clock seconds. KMeansNM retains its fixed-point stop.
+
+The stop reason is published_optimum_reached, not certified_optimum: a published value is a benchmark target, not an independently generated proof. A cut above the target by more than the absolute tolerance (1e-6) is a hard reference/objective mismatch. G-Set and SNAP references remain descriptive and never trigger early stopping. See data/benchmarks/references/README.md and docs/EXPERIMENTAL_PROTOCOL.md.
