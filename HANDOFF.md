@@ -11,3 +11,7 @@ Audit the official Biq Mac archive and references, validate the plotting palette
 ## VM provisioning on main
 
 Owner authorized centralized Windows environment installation independent of experiment branches. See docs/VM_PROVISIONING.md and .github/workflows/provision-windows.yml. Eight labels: 02, 03, 08, 13, 15, 21, 22, 23. The standalone physical CUDA test is required; VM 13's feature-branch G1 pilot failed with the _rt DLL error (run 52467363201). No numerical results were produced by that pilot. Do not infer readiness until the actual kernel test and campaign-specific release gates pass.
+
+## Active VM pool
+
+Owner retired PCAG103A-13. The seven confirmed alternatives (02, 03, 08, 15, 21, 22, 23) passed provisioning and physical CUDA kernel validation in run 52468161551. The installer on main accepts explicit additional two-digit runner labels; three additional runners have been announced but not identified. Do not schedule label 13. Do not treat the successful smoke test as authorization for the definitive scientific campaign.
