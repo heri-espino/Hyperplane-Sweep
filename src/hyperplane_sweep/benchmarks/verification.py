@@ -787,7 +787,7 @@ def verify_campaign(run_dir, replay_seed_ids=None):
     required_campaign_files = (
         "protocol.yaml", "dataset_manifest.json", "hardware.json", "hardware_final.json",
         "environment.json", "environment-lock.txt", "execution.json", "resource_usage.json",
-        "events.jsonl", "events.jsonl.sha256",
+        "events.jsonl", "events.jsonl.sha256", "reference_registry.csv",
     )
     for required_name in required_campaign_files:
         if not (root / required_name).is_file():
