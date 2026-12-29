@@ -14,7 +14,7 @@ The immediate task is a physical-GPU integration pilot on PCAG103A-13:
 - Publication target: repository `main`, one atomic commit for the complete graph bundle.
 - BiqMac is explicitly excluded from this pilot and from the current G-Set/SNAP campaign. Its registry and separate implementation remain in the repository but must not be invoked.
 
-The pilot is `results/gset/experiment001/`. It is an infrastructure/reproducibility test, not a statistical cohort. After it passes, the full G-Set campaign uses `experiment002` (all 71 graphs, seeds 0–30). SNAP/DIMACS10 has its own benchmark-scoped campaign ID and uses rank 100.
+The pilot is `results/gset/experiment001/`. It is an infrastructure/reproducibility test, not a statistical cohort. Its immutable source tag is `hyperplane-sweep-gset-experiment001-source`. The pre-existing generic tag `hyperplane-sweep-experiment001-source` points to the pre-campaign `main` commit and must not be retargeted or reused. After it passes, the full G-Set campaign uses `experiment002` (all 71 graphs, seeds 0–30). SNAP/DIMACS10 has its own benchmark-scoped campaign ID and uses rank 100.
 
 ## Canonical scientific design
 

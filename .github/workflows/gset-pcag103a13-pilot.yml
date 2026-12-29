@@ -143,7 +143,7 @@ jobs:
       - name: Pin the exact pilot source commit
         shell: powershell
         run: |
-          $tag = "hyperplane-sweep-experiment001-source"
+          $tag = "hyperplane-sweep-gset-experiment001-source"
           $sourceSha = $env:HYPERPLANE_SWEEP_SOURCE_SHA
           $existing = git rev-parse -q --verify "refs/tags/$tag^{commit}" 2>$null
           if ($LASTEXITCODE -eq 0) {

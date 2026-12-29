@@ -71,17 +71,22 @@ All eight workers must match the stable hardware and software fingerprints recor
 
 For the definitive campaigns, use the `worker` command. Each of the eight VMs receives a stable worker index from `0` through `7`. The selected graph registry is divided deterministically in registry order using round-robin assignment. Each VM runs every assigned graph to completion on that VM; a graph is never split between workers.
 
-First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all eight VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
+First, commit the source/protocol package to the GitHub repository, create a source tag, and check out that exact tag in a clean Git clone on all eight VMs. Do not run the publishing worker directly from an extracted ZIP: it requires a Git repository and configured GitHub remote. The worker refuses to publish from an uncommitted or untracked source tree and records the source commit SHA in the campaign identity. The generic tag `hyperplane-sweep-experiment001-source` already exists and points to the pre-campaign `main` commit; do not overwrite or reuse it. Do not pull new source changes during the campaign; the publisher fetches the results branch in a temporary worktree without changing the pinned worker checkout.
 
 ```bash
 git status --short          # must be empty
 git rev-parse HEAD          # record this source commit
 git push origin HEAD       # ensure the source commit is on GitHub
-git tag -a hyperplane-sweep-experiment002-source -m "Experiment001 source and protocol"
-git push origin hyperplane-sweep-experiment001-source
+# Choose the benchmark-scoped tag for this campaign:
+# G-Set pilot: hyperplane-sweep-gset-experiment001-source
+# Full G-Set:  hyperplane-sweep-gset-experiment002-source
+# SNAP:        hyperplane-sweep-snap-experiment001-source
+TAG=hyperplane-sweep-gset-experiment001-source
+git tag -a "$TAG" -m "G-Set Experiment001 source and protocol"
+git push origin "$TAG"
 # On each of the other VMs:
 git fetch --tags
-git checkout hyperplane-sweep-experiment001-source
+git checkout "$TAG"
 git status --short          # must be empty
 ```
 
