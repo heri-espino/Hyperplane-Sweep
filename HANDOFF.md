@@ -52,3 +52,17 @@ No definitive full benchmark campaign or journal result is claimed by this sourc
 - SNAP: data/benchmarks/references/snap-eva-table3-reference.csv (15 EVA Table 3 baselines; adaptive remains unresolved; no early stop).
 - BiqMac: data/benchmarks/references/biqmac-reference-values.csv (178 published optimum targets from Tables 6–10; per-method/per-seed early stop).
 - Each campaign snapshots its selected reference CSV and records SHA-256. The verifier checks the snapshot, row mapping, stop reason and target hit.
+
+
+## VM 01 pilot commands
+
+After checking out this branch and reinstalling the editable package:
+
+1. Refresh the checksum manifest: python scripts/update_sha256_manifest.py; commit the updated provenance/SHA256SUMS.
+2. Fetch the archive: hyperplane-sweep fetch --benchmark biqmac.
+3. Validate exact archive/reference mapping: hyperplane-sweep list --benchmark biqmac.
+4. Inspect the one-graph/one-seed plan with --dry-run.
+5. Run g05_60.0, seed 0, all six methods. EVA is solved once; only the individual method/seed stops when its published optimum is reached, otherwise at 300 seconds.
+6. Verify and report the run directory before expanding the campaign.
+
+No tests or benchmark runs have been executed from this branch.
