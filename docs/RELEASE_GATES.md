@@ -34,6 +34,7 @@ An implemented feature or passing software test does not by itself close a scien
 - [ ] Verify low-level CPU tests remain isolated from the production CLI.
 - [ ] Verify PHS32/PHS96 persistent worker-pool concurrency and deterministic result parity at 1 and 32 workers.
 - [ ] Verify all eight VMs use the same frozen `--threads 32` setting and sufficient CPU affinity.
+- [ ] Complete the read-only eight-VM runner preflight: unique custom labels/hosts, physical CUDA, identical hardware/software fingerprints, explicit Conda locks, NTP synchronization, 32-thread capacity and exact G-Set/SNAP shards.
 - [ ] Verify per-iteration CPU/wall timings, cumulative timing bounds and CPU-seconds semantics.
 - [ ] Verify iteration-only stopping uses exactly 10 consecutive non-improving native iterations and never uses wall time.
 - [ ] Verify all 178 BiqMac reference names/families/vertex counts match the downloaded archive manifest.

@@ -65,3 +65,12 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 - The shared campaign identity includes stable hardware and software fingerprints. All eight VMs must match CPU/GPU identity, GPU driver/compute capability, Python/package inventory and explicit Conda package lock. A mismatch is a hard failure.
 - Windows CUDA imports must register the active Conda DLL directories with `configure_conda_dll_search()` before importing Numba CUDA. Preserve the existing user-owned Conda environment and invoke every Python/CLI command through `conda run`.
 - See `docs/DETERMINISM_CONTRACT.md` for the full scientific and operational contract.
+
+
+## Eight-VM preflight gate
+
+- Before any multi-VM numerical campaign, complete the read-only preflight documented in `docs/VM_RUNNER_PREFLIGHT.md`.
+- Use one unique custom GitHub Actions runner label per VM and an explicit label-to-worker-index mapping. Do not rely on generic Windows labels for a definitive worker assignment.
+- Require eight distinct machine names and runner names, matching stable hardware/software fingerprints, the existing `hyperplane-sweep` Conda environment and explicit package lock, physical CUDA, synchronized Windows time, and 32 available/configured Numba workers.
+- Verify both G-Set and SNAP dry-run shards against the frozen registry-order `j % 8` assignment. A failed preflight must not start EVA or rounding.
+- The preflight must not install/update packages, require administrator access, fetch benchmark graphs, write experiment results or modify the publication branch.

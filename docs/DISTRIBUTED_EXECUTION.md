@@ -17,6 +17,8 @@ The system enforces these invariants:
 7. Git LFS is forbidden for results. The publisher uses ordinary Git blobs, splits oversized artifacts into checksummed 40 MiB parts and rejects any residual blob above 90 MiB.
 8. EVA factors and active checkpoints are worker-local; published receipts retain factor hashes and convergence evidence so a verifier can re-solve EVA.
 
+Before any numerical campaign, complete the read-only eight-VM runner preflight described in [VM_RUNNER_PREFLIGHT.md](VM_RUNNER_PREFLIGHT.md). The preflight must verify eight unique custom runner labels, physical hosts and runner names; matching stable hardware/software fingerprints; the existing Conda environment and explicit package lock; physical CUDA; NTP synchronization; 32-thread capacity; and the exact G-Set/SNAP registry-order shards. It must not install packages, fetch benchmark graphs, solve EVA or publish results.
+
 ## 2. Campaign identity
 
 Use one sequential campaign ID for all eight VMs running a given benchmark. Campaign IDs are benchmark-scoped: G-Set pilot `experiment001`, full G-Set `experiment002`, and SNAP its own sequence.
