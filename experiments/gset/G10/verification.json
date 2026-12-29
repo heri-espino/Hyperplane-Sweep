@@ -1,0 +1,95 @@
+{
+  "artifact_manifest_status": "passed",
+  "campaign_checks": [
+    "experiment_manifest_checksum",
+    "frozen_protocol_hash",
+    "dataset_manifest",
+    "source_fingerprint",
+    "event_log",
+    "artifact_manifest_checksum",
+    "artifact_inventory"
+  ],
+  "campaign_errors": [],
+  "event_count": 21,
+  "expected_graphs": 1,
+  "graphs": {
+    "G10": {
+      "checks": [
+        "raw_graph_checksum_and_parser",
+        "factor_checksum",
+        "factor_shape",
+        "factor_objective",
+        "factor_feasibility_audit",
+        "eva_sweep_trace",
+        "seed_reconstruction",
+        "paired_initializations",
+        "method_rng_independence",
+        "trajectory_checksums",
+        "independent_cut_scores",
+        "iteration_timing_and_stopping_trace",
+        "coverage"
+      ],
+      "errors": [],
+      "expected_trajectories": 6,
+      "replay_seed_ids": [],
+      "replayed_trajectories": 0,
+      "status": "passed",
+      "trajectory_count": 6
+    }
+  },
+  "passed_graphs": 1,
+  "publication_transforms": {
+    "hash_arrays": "fixed_width_ascii_bytes",
+    "note": "Scientific trace values and SHA-256 strings are preserved; Unicode SHA-256 arrays are re-encoded as fixed-width ASCII bytes for smaller ordinary-Git blobs. local and published NPZ hashes are both retained in each receipt.",
+    "trajectories": [
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "113baaa9d755f0fedfc4d276e339b8674a0a76097ade8a79b7e5a832d1b9690a",
+        "method": "chs",
+        "published_trajectory_sha256": "d20cad4cd46a7f7e071a294db8bb84986b162d18af2458b1ba2859847fd0fb7b",
+        "seed_id": 0
+      },
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "feed242fb6b25c33b213aab612f62832952b2f8ccde5bc3eb6afa7f855aaf429",
+        "method": "gw",
+        "published_trajectory_sha256": "5f9db2fbd5b6aaf610e446532d441f986e55188508a5737939fe69dc6e306c30",
+        "seed_id": 0
+      },
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "c29ed83616335f209e7ea6f63c0a2e60eb887e0435a1c75cb7b8a3b7529d4095",
+        "method": "hs",
+        "published_trajectory_sha256": "db96157ecc5bd9ecea78fd16968918b2fba45f91cdd2ad2e744a841ba96b0d68",
+        "seed_id": 0
+      },
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "161ccbaf019e5ed60fee4ace8ef561a3b07f922f5f891aa736390d1c7aaa80ce",
+        "method": "kmeans_nm",
+        "published_trajectory_sha256": "1bed430f6b109d57410d72fdea9cdd0b5262fcc2fcf6dfc9124ff2cb2c429542",
+        "seed_id": 0
+      },
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "9e67848ce302cbd8696faf1db2530d414401e8fcf47ad07e0ce22818b5e67f55",
+        "method": "phs32",
+        "published_trajectory_sha256": "8cc72c9fc24da2f2ce2b3e61bac69e5def0898136b9db2a6240e44b4c0dcded3",
+        "seed_id": 0
+      },
+      {
+        "encoding": "fixed_width_ascii_bytes",
+        "local_trajectory_sha256": "3c327118519a75faa4646509216664b75ea08320e295c6eb9a8f55b5edf76d6c",
+        "method": "phs96",
+        "published_trajectory_sha256": "8352ecfcf4a0b2a792e84887eb8e7cf7d2f211ad501192ca0974f3de2a0b923c",
+        "seed_id": 0
+      }
+    ],
+    "trajectory_count": 6
+  },
+  "replay_requested_seed_ids": [],
+  "replayed_trajectories": 0,
+  "run_id": "g010-G10",
+  "schema_version": 2,
+  "status": "passed"
+}
