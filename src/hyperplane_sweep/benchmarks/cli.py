@@ -117,6 +117,17 @@ def main(argv=None):
     verify_published.add_argument("--replay", action="store_true", help="Re-solve EVA and replay all published rounding trajectories")
     verify_published.add_argument("--replay-seeds", help="Comma-separated seed IDs to replay; implies EVA recomputation")
 
+    extend = sub.add_parser("extend-gset", help="Extend one completed G-Set graph in its existing GitHub directory")
+    extend.add_argument("--graph", required=True, help="One G-Set graph, e.g. G1")
+    extend.add_argument("--max-iterations", type=int, required=True, help="New cumulative iteration ceiling, never smaller than the parent")
+    extend.add_argument("--patience", type=int, help="New non-GW patience, default: retain parent value")
+    extend.add_argument("--reconstruct-legacy", action="store_true", help="Explicitly authorize one-time exact replay of v8 prefixes and EVA recovery if the factor is missing")
+    extend.add_argument("--factor-file", type=Path, help="Optional original legacy EVA factor; SHA-256 must match")
+    extend.add_argument("--local-root", type=Path, default=Path("runs"), help="Local staging root, or original worker run root")
+    extend.add_argument("--remote", default="origin")
+    extend.add_argument("--branch", default="main")
+    extend.add_argument("--verify-only", dest="dry_run", action="store_true", help="Perform computation and verification, but do not publish a revision")
+
     fetch = sub.add_parser("fetch", help="Fetch and verify benchmark graph inputs")
     fetch.add_argument("--benchmark", required=True, choices=["gset", "snap_dimacs10", "biqmac"])
     fetch.add_argument("--graphs", default="all")
@@ -135,6 +146,11 @@ def main(argv=None):
     hw.add_argument("--output", type=Path)
 
     args = parser.parse_args(argv)
+    if args.command == "extend-gset":
+        from ..execution.continuation import extend_gset_graph
+        _print(_run_with_error(parser, lambda: extend_gset_graph(args)))
+        return 0
+
     if args.command == "verify-published":
         from ..execution.remote_verification import verify_published_graph
         result = _run_with_error(parser, lambda: verify_published_graph(args))

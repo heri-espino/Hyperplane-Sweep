@@ -117,6 +117,9 @@ def verify_published_graph(args):
         errors.append("graph completion identity checksum is invalid")
     if completion.get("factor_sha256") != factor_ref.get("sha256"):
         errors.append("completion marker and EVA factor receipt hashes differ")
+    if factor_ref.get("path"):
+        if factor_ref["path"] != "eva/factor.npy" or sha256(bundle_dir / "eva/factor.npy") != factor_ref["sha256"]:
+            errors.append("retained EVA factor differs from factor receipt")
     expected_rank = 100 if args.benchmark == "snap_dimacs10" else min(graph.n, int(np.ceil(np.sqrt(2 * (graph.n + 1)))))
     if int(identity.get("eva", {}).get("rank", -1)) != expected_rank:
         errors.append(f"EVA rank differs from protocol-v5: expected {expected_rank}")

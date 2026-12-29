@@ -46,7 +46,7 @@ def graph_result_path(benchmark: str, campaign_id: str, graph_id: int, name: str
 
 def gset_integration_paths(benchmark, campaign_id, name):
     """One approved integration experiment; graph-specific runtime receipts."""
-    if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005") or not re.fullmatch(r"G(?:[1-9]|10)", name):
+    if benchmark != "gset" or campaign_id not in ("experiment004", "experiment005", "experiment006") or not re.fullmatch(r"G(?:[1-9]|10)", name):
         raise ValueError("Descriptive layout is reserved for approved G-Set G1-G10 trials")
     root = "experiments/gset" if campaign_id == "experiment004" else "experiments/gset/iterations1000-patience100-seeds31"
     return f"{root}/_provenance/{name}.json", f"{root}/{name}"
@@ -341,6 +341,68 @@ class GitHubPublisher:
         result["remote_verification"] = self.verify_remote_graph(target, graph_identity_sha256)
         return result
 
+    def revise_graph_bundle(self, bundle_dir, target, receipt_path, campaign_doc,
+                            *, parent_commit, parent_tree, parent_receipt_blob):
+        """Explicit compare-and-swap update of one verified G-Set graph + receipt.
+
+        Ordinary publications remain immutable. Never replace a different parent,
+        force push, or update unrelated paths. Git history retains prior generations.
+        """
+        target, receipt_path = _safe_relative(target), _safe_relative(receipt_path)
+        expected_receipt, expected_target = gset_integration_paths(
+            "gset", "experiment006", PurePosixPath(target).name)
+        if (receipt_path, target) != (expected_receipt, expected_target):
+            raise PublicationError("Graph revision is restricted to approved G-Set trial paths")
+        bundle = Path(bundle_dir).resolve()
+        marker = json.loads((bundle / "COMPLETED.json").read_text(encoding="utf-8"))
+        if marker.get("campaign_id") != "experiment006" or marker.get("campaign_identity_sha256") != campaign_doc.get("campaign_identity_sha256"):
+            raise PublicationError("Revision campaign/graph identity mismatch")
+        if campaign_doc.get("extension", {}).get("parent_commit") != parent_commit:
+            raise PublicationError("Revision lacks its exact parent commit")
+        verify_artifact_manifest(bundle, marker)
+        self._check_local_blob_sizes(bundle)
+        for attempt in range(1, self.retries + 1):
+            ref = self._fetch_ref(self.branch)
+            base = self._git("rev-parse", ref).stdout.decode().strip()
+            def object_id(path):
+                return self._git("rev-parse", f"{base}:{path}").stdout.decode().strip()
+            if object_id(target) != parent_tree or object_id(receipt_path) != parent_receipt_blob:
+                raise PublicationError("Graph or receipt changed since extension started; refusing stale overwrite")
+            worktree = Path(tempfile.mkdtemp(prefix="hs-git-revision-"))
+            worktree.rmdir()
+            try:
+                self._git("worktree", "add", "--detach", str(worktree), base)
+                destination = worktree / target
+                shutil.rmtree(destination)
+                shutil.copytree(bundle, destination)
+                atomic_json(worktree / receipt_path, campaign_doc)
+                self._git("add", "--all", "--", target, receipt_path, cwd=worktree)
+                # Check staged bytes against the intended graph manifest before push.
+                for path in sorted(destination.rglob("*")):
+                    if path.is_file():
+                        rel = path.relative_to(worktree).as_posix()
+                        staged = self._git("show", f":{rel}", cwd=worktree).stdout
+                        if hashlib.sha256(staged).hexdigest() != sha256(path):
+                            raise PublicationError(f"Git changed staged bytes: {rel}")
+                self._git("config", "user.name", os.environ.get("HS_GIT_AUTHOR_NAME", "Hyperplane-Sweep Worker"), cwd=worktree)
+                self._git("config", "user.email", os.environ.get("HS_GIT_AUTHOR_EMAIL", "hyperplane-sweep-worker@users.noreply.github.com"), cwd=worktree)
+                self._git("commit", "--no-gpg-sign", "-m", f"experiment: extend {target}", cwd=worktree)
+                commit = self._git("rev-parse", "HEAD", cwd=worktree).stdout.decode().strip()
+                push = self._git("push", self.remote, f"HEAD:refs/heads/{self.branch}", cwd=worktree, check=False)
+                if push.returncode == 0:
+                    verified = self.verify_remote_graph(target, marker["graph_identity_sha256"])
+                    if self.get_remote_json(receipt_path) != campaign_doc:
+                        raise PublicationError("Published revision receipt does not match")
+                    return {"status": "published", "commit": commit, "parent_commit": parent_commit,
+                            "path": target, "remote_verification": verified}
+                stderr = push.stderr.decode("utf-8", errors="replace").lower()
+                if not any(term in stderr for term in ("non-fast-forward", "fetch first", "rejected")):
+                    raise PublicationError("Revision push failed; check Git write permission")
+            finally:
+                self._git("worktree", "remove", "--force", str(worktree), check=False)
+                self._git("worktree", "prune", check=False)
+        raise PublicationError("Revision push retries exhausted")
+
     def verify_remote_graph(self, target: str, graph_identity_sha256: str) -> dict:
         """Fetch a committed graph bundle and verify every SHA-256 entry."""
         target = _safe_relative(target)
@@ -486,11 +548,10 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
                        verification: dict, campaign_identity_sha256: str,
                        graph_identity_sha256: str | None = None,
                        worker_attempt_started_at_utc: str | None = None) -> dict:
-    """Create a self-contained, compressed graph evidence bundle without EVA factors.
+    """Create a self-contained, compressed graph evidence bundle.
 
-    Final packed partitions are published for independent cut verification.
-    EVA factor arrays and active checkpoints remain local; full trajectory
-    replay requires independently re-solving EVA.
+    Retain one final G-Set factor and compact method terminal receipts. Active
+    checkpoint slots and duplicate trajectory arrays remain local.
     """
     import numpy as np
 
@@ -531,7 +592,14 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
     factor_ref_path = graph_root / "factor_reference.json"
     if factor_ref_path.exists():
         factor_ref = json.loads(factor_ref_path.read_text(encoding="utf-8"))
-        factor_ref.pop("path", None)  # factor itself is deliberately not published
+        source_factor = factor_ref.pop("path", None)
+        graph_doc = json.loads((graph_root / "graph.json").read_text(encoding="utf-8"))
+        if graph_doc.get("benchmark") == "gset" and source_factor:
+            source_path = graph_root / source_factor
+            if sha256(source_path) != factor_ref["sha256"]:
+                raise PublicationError("Final G-Set factor checksum mismatch")
+            copy_file(source_path, "eva/factor.npy")
+            factor_ref["path"] = "eva/factor.npy"
         atomic_json(out / "factor_reference.json", factor_ref)
 
     trajectory_publication_transforms = []
@@ -676,8 +744,8 @@ def build_graph_bundle(local_campaign_dir: str | Path, graph_relative_dir: str,
         "artifact_count": len(entries),
         "total_size_bytes": sum(item["size_bytes"] for item in entries),
         "artifacts": entries,
-        "excluded": ["EVA factor arrays", "EVA working/checkpoint arrays",
-                     "rounding checkpoints"],
+        "excluded": ["non-G-Set EVA factor arrays", "EVA working/checkpoint arrays",
+                     "rounding checkpoint slots (compact terminal state is in receipt.json)"],
     }
     atomic_json(out / "artifact_manifest.json", artifact_manifest)
     manifest_sha = sha256(out / "artifact_manifest.json")

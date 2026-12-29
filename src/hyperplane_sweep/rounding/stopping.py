@@ -8,6 +8,7 @@ class RoundingConfig:
     # consecutive non-improving native iterations; wall time is telemetry only.
     regime: str = "patience"
     iteration_patience: int = 10
+    gw_patience_enabled: bool = True  # False in the G-Set v9 protocol
     patience_seconds: float = 60.0
     max_rounds: int = 500000
     direction_budget: int = 100000000

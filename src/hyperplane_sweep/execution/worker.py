@@ -241,7 +241,8 @@ def run_worker(args):
     integration_target = None
     if getattr(args, "gset_integration", False):
         expected = {"experiment004": ("hyperplane-sweep-protocol-v7", [0]),
-                    "experiment005": ("hyperplane-sweep-protocol-v8", list(range(31)))}
+                    "experiment005": ("hyperplane-sweep-protocol-v8", list(range(31))),
+                    "experiment006": ("hyperplane-sweep-protocol-v9", list(range(31)))}
         expected_protocol, expected_seeds = expected.get(args.campaign_id, (None, None))
         if (len(records) != 1 or len(assigned) != 1 or seed_ids != expected_seeds
                 or protocol["protocol_id"] != expected_protocol

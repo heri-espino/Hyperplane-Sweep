@@ -57,3 +57,8 @@ def test_iteration_only_regime_ignores_wall_clock_budget():
     assert receipt["stop_reason"] == "iteration_limit"
     assert receipt["rounds"] == 1
     assert len(trace["iteration"]) == 2
+
+def test_gset_gw_ignores_patience_but_snap_retains_it():
+    protocol, _ = _protocol_document()
+    assert protocol["rounding"]["gset"]["gw_patience_enabled"] is False
+    assert protocol["rounding"]["snap_dimacs10"].get("gw_patience_enabled", True) is True

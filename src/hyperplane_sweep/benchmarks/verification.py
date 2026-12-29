@@ -383,6 +383,8 @@ def _verify_rounding_trace(data, receipt, graph, labels, errors, prefix):
                               effective_patience_threshold_ns / 1e9, rtol=0, atol=1e-9):
                 errors.append(f"{prefix}: effective combined-patience threshold differs from trace")
     elif stop_reason == "iteration_patience":
+        if method == "gw" and policy.get("gw_patience_enabled") is False:
+            errors.append(f"{prefix}: GW cannot stop on patience under this protocol")
         if int(receipt.get("rounds", 0)) - int(receipt.get("last_improvement_round", 0)) < int(policy.get("iteration_patience", 0)):
             errors.append(f"{prefix}: iteration-patience stop does not meet its declared threshold")
     elif stop_reason == "wall_limit":

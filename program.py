@@ -44,7 +44,7 @@ def graph_plan(args):
     from hyperplane_sweep.execution.campaign import _protocol_document
 
     protocol, _ = _protocol_document()
-    if protocol["protocol_id"] != "hyperplane-sweep-protocol-v8":
+    if protocol["protocol_id"] != "hyperplane-sweep-protocol-v9":
         raise ValueError("Review program.py before running a different protocol.")
     benchmark = "snap_dimacs10" if args.snap is not None else "gset"
     selections = args.snap if args.snap is not None else args.graphs
