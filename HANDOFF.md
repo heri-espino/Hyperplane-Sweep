@@ -1,6 +1,6 @@
-# Handoff — Hyperplane-Sweep 0.8.0
+# Handoff — Hyperplane-Sweep 0.8.1.dev0
 
-**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v5`)
+**Active protocol:** `configs/protocol.yaml` (`hyperplane-sweep-protocol-v6`)
 
 ## Canonical scientific design
 
@@ -9,7 +9,7 @@
 - G-Set and native BiqMac use `min(n, ceil(sqrt(2*(n+1))))`; SNAP/DIMACS10 uses exactly rank 100.
 - EVA uses float32 factor storage and float64 local-field/objective accumulation. Production EVA requires physical CUDA; no CPU fallback exists.
 - G-Set/SNAP: 1,000-second active wall-clock maximum; non-KMeans methods stop only after both 10 non-improving native iterations and 60 seconds without improvement. KMeansNM stops at a fixed point.
-- BiqMac: 300-second active wall-clock maximum, or earlier when an audited certified optimum is reached. KMeansNM stops at a fixed point. There is no stagnation-based early stop for the other BiqMac methods.
+- BiqMac: 178 published optimum targets are loaded from the official library registry. Each method/seed stops immediately when its own incumbent reaches its published target within 1e-6; otherwise it stops at 300 active wall-clock seconds. A hit is recorded as published_optimum_reached, not as an independently audited certificate. KMeansNM retains its fixed-point stop. A target exceedance beyond tolerance is a hard reference/objective mismatch.
 - Iteration semantics are method-native: GW one sampled hyperplane; KMeansNM one Lloyd update; HS/CHS one complete arc sweep; PHS32 one batch of 32; PHS96 one batch of 96.
 
 ## CUDA EVA and CPU rounding
@@ -41,6 +41,14 @@ Each verified complete graph is one immutable atomic Git commit under `results/<
 
 ## Validation status and release gates
 
-This source package contains the v0.8.0 code and updated protocol. The test suite and physical GPU workflows were not executed during this packaging turn. No previous-release validation claim is carried forward as v0.8.0 evidence. Before definitive campaigns, complete code/test validation, physical NVIDIA CUDA event/kernel validation, 32-worker CPU concurrency/timing validation, Windows clean installation, six-VM GitHub concurrency/authentication test, VM shutdown/reset test, full dataset/reference audit and independent end-to-end verification. See `docs/RELEASE_GATES.md`.
+This source package contains the v0.8.0 code and updated protocol. The new reference-target stopping changes and regression tests are in the development branch; tests and physical GPU workflows have not been executed during this turn. No previous-release validation claim is carried forward as v0.8.0 evidence. Before definitive campaigns, complete code/test validation, physical NVIDIA CUDA event/kernel validation, 32-worker CPU concurrency/timing validation, Windows clean installation, six-VM GitHub concurrency/authentication test, VM shutdown/reset test, full dataset/reference audit and independent end-to-end verification. See `docs/RELEASE_GATES.md`.
 
 No definitive full benchmark campaign or journal result is claimed by this source package.
+
+
+## Reference registries
+
+- G-Set: data/benchmarks/references/gset-reference-values.csv (71 descriptive reported feasible/best-known values; no early stop).
+- SNAP: data/benchmarks/references/snap-eva-table3-reference.csv (15 EVA Table 3 baselines; adaptive remains unresolved; no early stop).
+- BiqMac: data/benchmarks/references/biqmac-reference-values.csv (178 published optimum targets from Tables 6–10; per-method/per-seed early stop).
+- Each campaign snapshots its selected reference CSV and records SHA-256. The verifier checks the snapshot, row mapping, stop reason and target hit.
