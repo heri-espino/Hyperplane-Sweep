@@ -1,4 +1,4 @@
-# Validation receipt — Hyperplane-Sweep 0.8.0 / protocol-v5
+# Validation receipt — Hyperplane-Sweep 0.8.1.dev0 / protocol-v6
 
 This source archive updates the execution protocol, CPU worker pool, stopping rules and timing telemetry. **The test suite was not executed during this packaging turn**, at the user's request. No previous-release test result is carried forward as v0.8.0 validation evidence.
 
@@ -44,4 +44,17 @@ Not performed for v0.8.0. Validate clean Windows 11 installation, 32-worker CPU 
 
 ## Scientific campaigns
 
-No definitive G-Set, SNAP/DIMACS10 or native BiqMac campaign is claimed by this source package. Dataset/reference audits, representative resource preflights, physical-GPU validation and owner approval of the frozen campaign remain required.
+No definitive G-Set, SNAP/DIMACS10 or native BiqMac campaign is claimed by this source package. The 178 BiqMac values have been transcribed from the official 2007 library tables and are name/family/vertex-count checked by the registry loader; their correspondence to every parsed graph's standard cut objective and the early-stop path still require test validation and a one-instance pilot. Dataset/reference audits, representative resource preflights, physical-GPU validation and owner approval of the frozen campaign remain required.
+
+
+## Published-optimum target stopping (protocol v6)
+
+Implementation added but not executed in this source branch:
+- BiqMac's 178 published values are loaded from the pinned CSV and matched against the official archive names, families and vertex counts.
+- Each method/seed checks the initial incumbent and every completed iteration against the published target using the row's absolute tolerance.
+- Only the matching method/seed stops on a hit; other methods and seeds continue.
+- A target hit is recorded as published_optimum_reached, not as a mathematical certificate.
+- A cut above the target beyond tolerance is a hard reference/objective mismatch.
+- G-Set and SNAP references remain descriptive and are not stopping targets.
+
+Required before campaign launch: run the new regression tests, run the BiqMac registry audit against the downloaded archive, manually verify a representative graph's cut convention and reference value, and complete one graph/one seed/one method smoke validation.
