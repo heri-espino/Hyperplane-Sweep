@@ -218,6 +218,7 @@ def main(argv=None):
                     "stopping_policy": ({
                         "regime": protocol["rounding"][args.benchmark]["regime"],
                         "iteration_patience": protocol["rounding"][args.benchmark].get("iteration_patience"),
+                        "gw_patience_enabled": protocol["rounding"][args.benchmark].get("gw_patience_enabled", True),
                         "patience_seconds": protocol["rounding"][args.benchmark].get("patience_seconds"),
                         "maximum_seconds": protocol["rounding"][args.benchmark].get("max_wall_seconds"),
                         "max_iterations": protocol["rounding"][args.benchmark]["max_iterations"],

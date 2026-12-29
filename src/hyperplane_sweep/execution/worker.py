@@ -155,7 +155,7 @@ def _campaign_document(args, records, protocol, protocol_raw, seed_ids, *, captu
             "cuda_simulator": "forbidden_in_production",
             "cpu_role": "parallel rounding, graph loading, objective/score auditing and independent verification",
         },
-        "storage_policy": "EVA factors and active checkpoints remain on worker-local storage; completed graph evidence is committed to GitHub",
+        "storage_policy": "Completed G-Set factor and terminal state retained in graph bundle; active checkpoints and non-G-Set factors remain worker-local",
         "worker_count": int(args.worker_count),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")

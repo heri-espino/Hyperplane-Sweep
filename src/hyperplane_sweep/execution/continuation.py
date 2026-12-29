@@ -7,10 +7,10 @@ staged outside the checkout and published with compare-and-swap semantics.
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -201,6 +201,19 @@ def _runtime_key(environment):
                           if k != "configs/protocol.yaml"}}
 
 
+@contextmanager
+def _staging_directory(root, graph_name):
+    """Retain failed staging outside Git; clean successful transient copies."""
+    stage = Path(tempfile.mkdtemp(prefix=f"extend-{graph_name}-", dir=root))
+    try:
+        yield stage
+    except BaseException:
+        print(f"Extension staging preserved for inspection: {stage}", flush=True)
+        raise
+    else:
+        shutil.rmtree(stage)
+
+
 def extend_gset_graph(args):
     """Fetch, verify, extend, rebuild and atomically revise one graph on main."""
     records = resolve_graphs("gset", args.graph)
@@ -262,8 +275,7 @@ def extend_gset_graph(args):
     local_root = Path(args.local_root).resolve()
     local_root.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix=f"extend-{record.name}-", dir=local_root) as temp:
-        stage = Path(temp)
+    with _staging_directory(local_root, record.name) as stage:
         root, marker = publisher.fetch_graph_bundle(
             target, stage / "graph", old_campaign["campaign_identity_sha256"])
         identity = read_json(root / "identity.json")
@@ -364,6 +376,8 @@ def extend_gset_graph(args):
             "note": "Only additional iterations enter existing trajectory clocks. Legacy reconstruction/verification overhead is separate.",
         }
         hardware_final = collect_hardware()
+        if _stable_hardware_fingerprint(hardware_final) != old_campaign.get("hardware_fingerprint"):
+            raise ValueError("Hardware lock changed during extension")
         if hardware_final.get("clock", {}).get("ntp_sync_status") != "synchronized":
             raise ValueError("Final clock synchronization not confirmed")
         # Retain original run metadata; record the extension separately inside

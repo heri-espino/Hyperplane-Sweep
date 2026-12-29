@@ -361,12 +361,29 @@ class GitHubPublisher:
             raise PublicationError("Revision lacks its exact parent commit")
         verify_artifact_manifest(bundle, marker)
         self._check_local_blob_sizes(bundle)
+        if not re.fullmatch(r"[0-9a-f]{40,64}", parent_commit):
+            raise PublicationError("Revision requires a full parent commit hash")
+        if (self._git("rev-parse", f"{parent_commit}:{target}").stdout.decode().strip() != parent_tree
+                or self._git("rev-parse", f"{parent_commit}:{receipt_path}").stdout.decode().strip() != parent_receipt_blob):
+            raise PublicationError("Parent commit objects differ from the supplied revision baseline")
+        old_marker = self._read_remote_json(parent_commit, f"{target}/COMPLETED.json")
+        old_campaign = self._read_remote_json(parent_commit, receipt_path)
+        extension = campaign_doc["extension"]
+        if (not old_marker or not old_campaign or old_marker.get("verification_status") != "passed"
+                or old_marker.get("graph_identity_sha256") != extension.get("parent_graph_identity_sha256")
+                or old_campaign.get("campaign_identity_sha256") != extension.get("parent_campaign_identity_sha256")):
+            raise PublicationError("Parent graph or campaign lineage mismatch")
+        for key in ("benchmark", "graph_id", "graph_name", "raw_graph_sha256",
+                    "canonical_graph_sha256", "factor_sha256", "seed_ids", "methods"):
+            if old_marker.get(key) != marker.get(key):
+                raise PublicationError(f"Revision changed frozen graph identity field {key}")
         for attempt in range(1, self.retries + 1):
             ref = self._fetch_ref(self.branch)
             base = self._git("rev-parse", ref).stdout.decode().strip()
             def object_id(path):
                 return self._git("rev-parse", f"{base}:{path}").stdout.decode().strip()
-            if object_id(target) != parent_tree or object_id(receipt_path) != parent_receipt_blob:
+            if (self._git("merge-base", "--is-ancestor", parent_commit, base, check=False).returncode != 0
+                    or object_id(target) != parent_tree or object_id(receipt_path) != parent_receipt_blob):
                 raise PublicationError("Graph or receipt changed since extension started; refusing stale overwrite")
             worktree = Path(tempfile.mkdtemp(prefix="hs-git-revision-"))
             worktree.rmdir()

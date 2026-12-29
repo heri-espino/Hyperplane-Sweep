@@ -196,3 +196,49 @@ def test_publisher_rejects_git_lfs_pointer_content(tmp_path):
         "oid sha256:" + "a" * 64 + "\nsize 100\n", encoding="ascii")
     with pytest.raises(PublicationError, match="Git LFS pointer files are forbidden"):
         publisher._check_local_blob_sizes(bundle)
+
+
+def test_graph_revision_keeps_parent_and_rejects_stale_overwrite(tmp_path):
+    from hyperplane_sweep.execution.publishing import gset_integration_paths
+    _, repo = make_remote(tmp_path)
+    publisher = GitHubPublisher(repo, branch="main", allow_non_github_remote=True)
+    receipt, target = gset_integration_paths("gset", "experiment005", "G1")
+    old_campaign = {"campaign_identity_sha256": "old-campaign"}
+    publisher.ensure_campaign_manifest(receipt, old_campaign)
+    original = make_bundle(tmp_path / "original", "old-graph", "original trajectory\n")
+    old_marker = json.loads((original / "COMPLETED.json").read_text())
+    old_marker.update({"campaign_id": "experiment005", "campaign_identity_sha256": "old-campaign",
+                       "benchmark": "gset", "graph_name": "G1", "factor_sha256": "same-factor"})
+    atomic_json(original / "COMPLETED.json", old_marker)
+    publisher.publish_graph_bundle(original, target, "old-graph")
+    ref = publisher._fetch_ref("main")
+    parent = git(repo, "rev-parse", ref)
+    tree = git(repo, "rev-parse", f"{parent}:{target}")
+    blob = git(repo, "rev-parse", f"{parent}:{receipt}")
+    revised = make_bundle(tmp_path / "revision", "new-graph", "original trajectory\nextension\n")
+    marker = json.loads((revised / "COMPLETED.json").read_text())
+    marker.update({**{k: v for k, v in old_marker.items()
+                      if k not in ("graph_identity_sha256", "artifact_manifest_sha256",
+                                   "campaign_id", "campaign_identity_sha256")},
+                   "campaign_id": "experiment006", "campaign_identity_sha256": "new-campaign"})
+    atomic_json(revised / "COMPLETED.json", marker)
+    campaign = {"campaign_identity_sha256": "new-campaign",
+                "extension": {"parent_commit": parent,
+                              "parent_graph_identity_sha256": "old-graph",
+                              "parent_campaign_identity_sha256": "old-campaign"}}
+    # An unrelated commit after parent capture must survive the revision.
+    git(repo, "checkout", "--detach", ref)
+    (repo / "unrelated.txt").write_text("keep me\n", encoding="utf-8")
+    git(repo, "add", "unrelated.txt")
+    git(repo, "commit", "-m", "unrelated result")
+    git(repo, "push", "origin", "HEAD:main")
+    result = publisher.revise_graph_bundle(revised, target, receipt, campaign,
+                    parent_commit=parent, parent_tree=tree, parent_receipt_blob=blob)
+    assert result["status"] == "published"
+    current = publisher._fetch_ref("main")
+    assert git(repo, "show", f"{current}:unrelated.txt") == "keep me"
+    assert git(repo, "show", f"{parent}:{target}/trace.txt") == "original trajectory"
+    assert git(repo, "show", f"{current}:{target}/trace.txt") == "original trajectory\nextension"
+    with pytest.raises(PublicationError, match="stale overwrite"):
+        publisher.revise_graph_bundle(revised, target, receipt, campaign,
+                    parent_commit=parent, parent_tree=tree, parent_receipt_blob=blob)
