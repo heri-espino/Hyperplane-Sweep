@@ -143,7 +143,7 @@ def test_eight_vm_preflight_rejects_duplicate_machine_or_runner():
 def test_eight_vm_preflight_rejects_duplicate_custom_labels():
     targets, records = _fixtures()
     targets[7]["runner_label"] = targets[0]["runner_label"]
-    with pytest.raises(ValueError, match="distinct custom runner labels"):
+    with pytest.raises(ValueError, match="distinct custom runner label"):
         _validate(targets, records)
 
 
@@ -174,7 +174,7 @@ def test_eight_vm_preflight_rejects_wrong_label_or_expected_machine():
 def test_eight_vm_preflight_rejects_incomplete_or_duplicate_worker_indices():
     targets, records = _fixtures()
     records[7]["worker_index"] = 6
-    with pytest.raises(ValueError, match="more than one preflight receipt"):
+    with pytest.raises(ValueError, match="More than one preflight receipt"):
         _validate(targets, records)
 
     targets, records = _fixtures()
