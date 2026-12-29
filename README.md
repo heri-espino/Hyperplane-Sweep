@@ -521,3 +521,18 @@ The BiqMac reference registry at data/benchmarks/references/biqmac-reference-val
 For each graph, each method and each seed, the rounding runner checks the incumbent against the published optimum after initialization and after every completed native iteration. Reaching the target stops only that one method/seed trajectory; all other methods and seeds continue. If it is not reached, the trajectory stops at 300 active wall-clock seconds. KMeansNM retains its fixed-point stop.
 
 The stop reason is published_optimum_reached, not certified_optimum: a published value is a benchmark target, not an independently generated proof. A cut above the target by more than the absolute tolerance (1e-6) is a hard reference/objective mismatch. G-Set and SNAP references remain descriptive and never trigger early stopping. See data/benchmarks/references/README.md and docs/EXPERIMENTAL_PROTOCOL.md.
+
+
+### First BiqMac pilot
+
+After fetching the archive, run the registry check and a non-executing plan:
+
+```powershell
+hyperplane-sweep fetch --benchmark biqmac
+hyperplane-sweep list --benchmark biqmac
+hyperplane-sweep run --benchmark biqmac --graphs g05_60.0 --seed-ids 0 --threads 32 --run-dir results/pilot-biqmac-g05_60.0-seed0 --dry-run
+```
+
+If the dry-run shows one graph, seed 0 and six methods, remove --dry-run to execute the pilot. EVA runs once; each of the six method/seed trajectories independently stops at its published optimum or 300 seconds (KMeansNM may also stop at a fixed point).
+
+Before the pilot, refresh the source checksum manifest with `python scripts/update_sha256_manifest.py`, then commit and push the updated provenance/SHA256SUMS file.
