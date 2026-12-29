@@ -2,7 +2,8 @@ name: GSet PCAG103A-02 deterministic pilot
 # Protocol v7 pilot: G-Set G1, seed 0, six methods. BiqMac is excluded.
 # Pull requests run CPU validation only. The physical job requires manual dispatch
 # or the explicit [run-gset-pilot] commit token.
-# The hostname guard is the first runner step, before Conda discovery or modification.
+# The hostname and provisioned Git guard is the first runner step, before checkout.
+# VM 02 passed updated Git/CUDA provisioning in run 52473304747, job 162330012811.
 
 on:
   push:
