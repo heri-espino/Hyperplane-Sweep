@@ -1,6 +1,6 @@
 # Sole active benchmark protocol. This version defines the v0.8.0 execution policy.
-protocol_id: hyperplane-sweep-protocol-v5
-status: release_candidate_physical_gpu_and_six_vm_validation_pending
+protocol_id: hyperplane-sweep-protocol-v6
+status: development_candidate_reference_target_validation_pending
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -22,19 +22,31 @@ benchmarks:
     rank_rule: min(n, ceil(sqrt(2*(n+1))))
     factor_starts: 1
     rounding_seeds_default: 31
-    reference_policy: pinned_reference_is_best_known_not_automatically_certified
+    reference_policy: reported_feasible_reference_only_no_early_stop
+    reference_registry: data/benchmarks/references/gset-reference-values.csv
+    reference_count: 71
+    stop_on_reference_optimum: false
   snap_dimacs10:
     graph_count: 15
     rank: 100
     factor_starts: 1
     rounding_seeds_default: 31
-    reference_policy: pinned_reference_is_best_known_not_automatically_certified
+    reference_policy: published_eva_baseline_not_optimum_no_early_stop
+    reference_registry: data/benchmarks/references/snap-eva-table3-reference.csv
+    reference_count: 15
+    stop_on_reference_optimum: false
   biqmac:
     graph_count: 178
     rank_rule: min(n, ceil(sqrt(2*(n+1))))
     factor_starts: 1
     rounding_seeds_default: 31
-    reference_policy: no_certified_reference_assumed
+    reference_policy: official_published_optimum_target_per_method_seed
+    reference_registry: data/benchmarks/references/biqmac-reference-values.csv
+    reference_count: 178
+    reference_status: published_optimum
+    stop_scope: one_method_one_seed
+    stop_reason: published_optimum_reached
+    reference_tolerance_absolute: 1.0e-6
 
 eva:
   algorithm: deterministic_multicolor_coordinate_ascent
@@ -79,7 +91,11 @@ rounding:
     regime: time
     max_wall_seconds: 300
     max_iterations: 500000
-    stop_on_certified_optimum: true
+    stop_on_published_optimum: true
+    reference_target_tolerance: 1.0e-6
+    stop_scope: one_method_one_seed
+    stop_reason: published_optimum_reached
+    published_reference_hit_is_not_certificate: true
     kmeans_fixed_point_stop: true
   improvement_tolerance: 1.0e-8
   iteration_semantics:
@@ -217,6 +233,8 @@ verification:
   coverage_required: true
   iteration_cpu_wall_semantics_checked: true
   stopping_policy_conjunction_checked: true
+  published_optimum_target_stop_checked: true
+  reference_registry_snapshot_and_checksum_checked: true
 
 analysis:
   descriptive_csv_json: true
@@ -225,3 +243,4 @@ analysis:
   convergence_curves_by_wall_seconds: true
   inferential_analysis_requires_complete_verified_cohort: true
   references_never_assumed_certified: true
+  biqmac_published_optimum_targets_used_for_per_method_seed_stopping: true
