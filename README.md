@@ -526,3 +526,19 @@ The pilot records an immutable source receipt (commit/tree SHA and protocol, Con
 The worker uses an eight-worker campaign identity and worker index 0, solves EVA once at the prescribed G-Set rank, runs all six methods for seed 0, independently verifies the result, and publishes one complete graph bundle atomically to `main` under `results/gset/experiment001/graphs/G1/`. The workflow fetches the published bundle back and verifies its artifact checksums, then re-solves EVA and replays the six methods. The pilot is an infrastructure/reproducibility test, not the definitive 31-seed cohort.
 
 After this pilot passes, the full G-Set campaign uses `experiment002` and all 71 graphs with seed IDs 0–30. SNAP uses its own benchmark-scoped campaign. No BiqMac experiment is authorized by this workflow.
+
+
+## Simple graph-selection entry point (G-Set/SNAP)
+
+Once the G1 pilot and the applicable production release gates pass, use a clean checkout of the same pinned source commit on every VM. Install Miniforge3 for the runner's Windows user, then run `install.bat` once from the repository. It uses the Conda-managed CUDA 13.2 recipe, not the PyPI CUDA extra. The recipe is not yet an exact cross-machine lock; match the validated reference environment before production.
+
+```powershell
+conda activate hyperplane-sweep
+python program.py --list
+python program.py -G1 -G2 --dry-run
+python program.py -G1 -G2
+python program.py --snap amazon dblp youtube
+python program.py --snap all
+```
+
+The wrapper selects an explicit subset of the full benchmark campaign using the existing worker recovery/subset API. G-Set always uses experiment002; SNAP/DIMACS10 always uses experiment001. Every invocation retains the full registry in the campaign identity, all 31 seeds, all six methods, 32 threads, CUDA-only EVA and the original eight logical partitions. Selection and host placement do not change the scientific identity. The graph-specific worker ID stays stable even if the order or batch of requested graphs changes. Do not assign the same unfinished graph to two active hosts. The local root is outside the checkout; one wrapper process per VM is enforced by a local lock. A graph is skipped only after the remote completion and checksums verify; otherwise it resumes from its local checkpoint or starts anew. Every complete graph is pushed independently to main. The source checkout must stay clean and Git must already have repository Contents write authentication (Actions checkout token or configured credential helper). No GitHub browser sign-in is required for Actions jobs. Do not run production graph commands until the pilot and host/reference-environment validation pass. BiqMac is deliberately unsupported by this entry point.

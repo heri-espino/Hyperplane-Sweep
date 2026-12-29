@@ -19,8 +19,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: gset-pcag103a13-pilot
-  cancel-in-progress: true
+  group: gset-pcag103a13-pilot-${{ github.event_name == 'pull_request' && 'cpu' || 'physical' }}
+  cancel-in-progress: false
 
 jobs:
   cpu-validation:
@@ -147,6 +147,12 @@ jobs:
           & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $probe
           if ($LASTEXITCODE -ne 0) { throw "Physical NVIDIA CUDA preflight failed. No graph execution is permitted." }
 
+      - name: Compile and execute a physical CUDA smoke kernel
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python scripts/physical_cuda_smoke.py
+          if ($LASTEXITCODE -ne 0) { throw "Physical CUDA kernel execution failed. No graph execution is permitted." }
+
       - name: Capture exact hardware and Conda package inventory
         shell: powershell
         run: |
@@ -207,6 +213,13 @@ jobs:
           if ($plan.seed_ids.Count -ne 1 -or $plan.seed_ids[0] -ne 0) { throw "Expected exactly seed ID 0." }
           if ($plan.methods.Count -ne 6) { throw "Expected exactly six rounding methods." }
           if ($plan.worker_count -ne 8) { throw "Expected exactly eight workers in the campaign identity." }
+
+      - name: Configure repository-local bot author for atomic result commits
+        shell: powershell
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local core.autocrlf false
 
       - name: Execute and atomically publish G1
         shell: powershell
