@@ -12,7 +12,8 @@ def test_gset_and_snap_protocols_use_iteration_only_stopping():
         spec = protocol["rounding"][benchmark]
         assert spec["regime"] == "patience"
         assert spec["iteration_patience"] == 100
-        assert spec["max_iterations"] == 1000
+        expected_rounds = 1000 if benchmark == "gset" else 100
+        assert spec["max_iterations"] == expected_rounds
         assert "max_wall_seconds" not in spec
         assert "patience_seconds" not in spec
 
@@ -29,7 +30,8 @@ def test_campaign_config_uses_protocol_stopping_regime():
         _, rounding = _build_configs(benchmark, args, protocol)
         assert rounding.regime == "patience"
         assert rounding.iteration_patience == 100
-        assert rounding.max_rounds == 1000
+        expected_rounds = 1000 if benchmark == "gset" else 100
+        assert rounding.max_rounds == expected_rounds
 
 
 def test_iteration_only_regime_ignores_wall_clock_budget():
