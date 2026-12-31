@@ -52,7 +52,7 @@ CUDA prototype: `python -m pip install -e ".[cuda12]"` and `python reproduce.py 
 | `provenance/` | Pinned historical source map and validation receipts |
 | `docs/` | Protocol, operational guides and release gates |
 
-See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/RELEASE_GATES.md), [handoff](HANDOFF.md), and [source migration](provenance/SOURCE_MAP.md).
+See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/RELEASE_GATES.md), [handoff](HANDOFF.md), [source migration](provenance/SOURCE_MAP.md), and [reusable EVA artifacts](docs/EVA_ARTIFACTS.md).
 
 ## Experiments
 
