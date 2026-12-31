@@ -73,7 +73,8 @@ def test_campaign_identity_ignores_worker_local_snap_archive_metadata(monkeypatc
         },
     )
     args = SimpleNamespace(
-        benchmark="snap_dimacs10", worker_count=10, master_seed=2026,
+        benchmark="snap_dimacs10", campaign_id="experiment008",
+        worker_count=10, master_seed=2026,
     )
     protocol = {"protocol_id": "hyperplane-sweep-protocol-v11"}
     protocol_raw = b"frozen protocol v11"
