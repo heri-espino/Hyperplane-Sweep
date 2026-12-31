@@ -41,3 +41,21 @@ canonical hashes in the per-graph acquisition receipts and graph provenance.
 Never weaken source, protocol, registry, seed, hardware, software, or numerical
 configuration checks to resolve a campaign identity conflict. Add a regression
 test proving different local cache manifests produce the same cohort identity.
+
+
+## Reusable EVA factors
+
+For new experiments that are explicitly configured to reuse EVA, use
+EVAArtifactStore / solve_eva_cached and a persistent path outside the Git
+checkout (for Windows VMs, normally under %LOCALAPPDATA%\Hyperplane-Sweep\).
+Do not commit factor arrays or treat a worker-local checkpoint as a durable
+cross-experiment artifact. Reuse is opt-in and requires an exact graph/rank/
+numerical-config/RNG/EVA-source/software identity plus checksum, objective,
+unit-norm and stationarity verification. Corrupt or incomplete artifacts must
+fail closed; never silently overwrite them or trigger a fresh solve. Read
+docs/EVA_ARTIFACTS.md before changing the store or its identity rules.
+
+The artifact store is for future campaigns. Do not modify frozen experiment007
+or experiment008 workflows, their pinned source commits, or running jobs as
+part of this feature. Legacy factors require an explicit, separately audited
+migration; they are not automatically imported.
