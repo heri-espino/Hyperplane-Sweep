@@ -31,6 +31,10 @@ class EVAArtifactIntegrityError(RuntimeError):
     """An EVA artifact exists but does not pass its integrity checks."""
 
 
+class EVAArtifactNotFound(FileNotFoundError):
+    """No artifact exists for the requested identity; solving may proceed."""
+
+
 def _normalised_config(config: dict, rank: int) -> dict:
     value = dict(config)
     value["rank"] = int(rank)
@@ -175,7 +179,7 @@ class EVAArtifactStore:
         artifact_id, directory = self._directory(identity)
         manifest_path = directory / "manifest.json"
         if not directory.exists():
-            raise FileNotFoundError(f"EVA artifact not found: {artifact_id}")
+            raise EVAArtifactNotFound(f"EVA artifact not found: {artifact_id}")
         if not manifest_path.is_file():
             raise EVAArtifactIntegrityError(
                 f"Incomplete EVA artifact directory: {directory}"
@@ -196,7 +200,11 @@ class EVAArtifactStore:
         factor_path = directory / "factor.npy"
         if not factor_path.is_file():
             raise EVAArtifactIntegrityError("EVA factor file is missing")
-        if sha256(factor_path) != manifest.get("factor_sha256"):
+        try:
+            factor_sha256 = sha256(factor_path)
+        except OSError as error:
+            raise EVAArtifactIntegrityError("Cannot read EVA factor file") from error
+        if factor_sha256 != manifest.get("factor_sha256"):
             raise EVAArtifactIntegrityError("EVA factor checksum mismatch")
         try:
             factor = np.load(factor_path, mmap_mode="r", allow_pickle=False)
@@ -308,7 +316,7 @@ def solve_eva_cached(
         return factor, manifest["state"], store._receipt(
             manifest, directory, reused=True
         )
-    except FileNotFoundError:
+    except EVAArtifactNotFound:
         pass
 
     factor, state = solve_eva(
