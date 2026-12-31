@@ -49,7 +49,7 @@ Owner approved a separate SNAP campaign to reduce the rounding ceiling while ret
 
 - Campaign: `experiment008`; protocol: `hyperplane-sweep-protocol-v11`.
 - Frozen source branch: `experiment008-snap-100-iterations`.
-- Exact numerical source commit: `3e71964c3e98ea19c26f1ce3447928f88fcc1552`. The branch changes only `configs/protocol.yaml` from the v10 source; the Python solver and rounding kernels are unchanged.
+- Exact numerical source commit: `a9b1ec46d2c047d5175405be6131ecdd0ac00221`. The branch adds the v11 `configs/protocol.yaml` and `scripts/run_snap_100_campaign.py` orchestration adapter; the `src/hyperplane_sweep/` numerical package and rounding kernels are unchanged.
 - SNAP rounding cap: 100 native iterations per method/seed; iteration patience remains 100; GW patience disabled; KMeansNM fixed-point stopping unchanged.
 - EVA remains unchanged: rank 100, maximum 10,000 sweeps, same precision, solver, convergence criteria and factor RNG.
 - All 15 SNAP/DIMACS10 graphs; 31 paired seeds 0–30; master seed 2026; PCG64; six methods (GW, KMeansNM, HS, CHS, PHS32, PHS96).
