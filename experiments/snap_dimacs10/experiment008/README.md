@@ -47,9 +47,9 @@ Do not delete or overwrite these records. The two campaigns have different proto
 
 ## Source and execution
 
-- Frozen numerical source commit: `a9b1ec46d2c047d5175405be6131ecdd0ac00221`
-- Source branch: `experiment008-snap-100-iterations`
-- The v11 protocol and `scripts/run_snap_100_campaign.py` orchestration entry point are committed on the experiment branch. The `src/hyperplane_sweep/` numerical package, EVA solver, and six rounding implementations are unchanged from v10.
+- Frozen numerical source commit: `e360d8b20aaaec28c767d9013f22ac23660f0e26`
+- Source branch: `fix/experiment008-campaign-identity` (branched from `experiment008-snap-100-iterations`)
+- The v11 protocol and `scripts/run_snap_100_campaign.py` orchestration entry point are committed on the source branch. The only package-code change from the original v11 source is the campaign-identity normalization fix: worker-local `metadata.archive_sha256` is excluded from the shared identity. EVA, its configuration, and all six rounding implementations are unchanged.
 - Main-branch workflow: `.github/workflows/snap-100-iterations.yml`
 - Durable graph output: `results/snap_dimacs10/experiment008/graphs/`
 - Campaign manifest: `results/snap_dimacs10/experiment008/campaign.json`
@@ -57,6 +57,18 @@ Do not delete or overwrite these records. The two campaigns have different proto
 The workflow imports the owner-provided Matrix Market archives from the existing OneDrive SNAP folder, validates their bytes and canonical graph identities, and uses the existing user-owned Conda environment. Each graph is locally verified before atomic publication. A separate remote verification re-solves EVA and replays the published rounding trajectories.
 
 The workflow uses all ten approved VMs with stable registry-order sharding. Jobs serialize naturally on each self-hosted runner; experiment007 is not cancelled and may finish before a runner accepts its experiment008 job.
+
+## First dispatch failure and campaign-identity repair
+
+The first dispatch, GitHub Actions run [52876379112](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52876379112), reached the graph-execution step but failed before any EVA or rounding computation. Nine VMs uploaded diagnostic artifacts containing 13 original-archive acquisition receipts and graph-status entries. All 13 graph tasks stopped with the same publication error: the shared `campaign.json` already existed with a different `campaign_identity_sha256`. The tenth job (PCAG103A-02) completed all setup/preflight steps but did not upload its diagnostic artifact; its graph-level receipt is unavailable.
+
+The cause was local cache metadata leaking into the cohort-wide identity. `resolve_graphs()` reads `metadata.archive_sha256` from each VM's local SNAP download manifest. Since each VM imports only its assigned shard, these values differ. The original manifest contained local archive hashes for `adaptive` and `liveJournal`. The worker now excludes `metadata.archive_sha256` in `_stable_record`; archive and extracted-matrix hashes remain preserved in per-graph acquisition receipts and graph provenance.
+
+A regression test creates otherwise identical SNAP records with different local archive/raw/canonical cache hashes and verifies that their campaign identities are identical. The source branch's CPU CI run [52943714920](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52943714920) passed: **110 tests passed**.
+
+The failed initial manifest is preserved as `results/snap_dimacs10/experiment008/campaign-initialization-attempt001.json`. The original dispatch produced no graph bundles; the active `campaign.json` was therefore removed in the same repair commit so the first worker on the corrected source can initialize one canonical manifest. Per-VM diagnostic summaries and all 13 available archive receipts are preserved under `results/snap_dimacs10/experiment008/diagnostics/attempt001/`.
+
+No numerical parameter or protocol setting changed. The 100-iteration cap, patience 100, rank 100, 31 paired seeds, six methods, ten VMs, and CUDA/CPU requirements remain frozen.
 
 ## Reproduction and interpretation
 

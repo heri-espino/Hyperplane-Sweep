@@ -59,3 +59,43 @@ Owner approved a separate SNAP campaign to reduce the rounding ceiling while ret
 The previous 1,000-iteration experiment007 remains untouched at `experiments/snap_dimacs10/iterations1000-patience100-seeds31/`. Experiment008 has a new campaign identity and must not resume experiment007 checkpoints or factors; it recomputes one EVA factor per graph under the unchanged configuration. The workflow imports the same owner-provided OneDrive archives, validates their bytes and canonical graph identities, and uses the existing non-admin Conda environment. Each graph is locally verified, atomically published, then independently re-solved/replayed from the remote bundle. Expected complete coverage is 2,790 method/seed trajectories over 15 graphs. No quality or runtime conclusions until verification passes.
 
 At the last status inspection, experiment007 runs 52789011599 and 52856825106 still had active jobs. Experiment008 must not cancel them. Its workflow uses a separate concurrency group, so its ten jobs queue on each self-hosted runner until the old job on that machine releases it. Runner-index map: 02→0, 03→1, 08→2, 15→3, 18→4, 19→5, 20→6, 21→7, 22→8, 23→9. VM13 and BiqMac remain excluded.
+
+
+
+## Experiment008 — first dispatch failure and identity repair
+
+The first v11 dispatch was run 52876379112. All ten jobs reached the SNAP graph
+step after the preceding source, Conda, CPU, CUDA, hardware-inventory and cache
+setup steps. Nine VMs uploaded artifacts with 13 acquisition receipts and 13
+graph-status failures. Every graph task failed at campaign-manifest registration
+with `PublicationError: ... different campaign_identity_sha256`. The error
+occurred before the graph execution loop, so there is no verified EVA solve,
+rounding trajectory, or completed graph bundle from this attempt. PCAG103A-02
+completed steps 1–12 but did not upload its artifact; do not infer its missing
+graph-level receipt.
+
+Root cause: `_stable_record` retained `metadata.archive_sha256` from each
+worker's local `download_manifest.json`. Because each VM imports only its
+assigned graph shard, local cache manifests differ. The canonical fix is in
+source commit `e360d8b20aaaec28c767d9013f22ac23660f0e26` on branch
+`fix/experiment008-campaign-identity`: exclude only that worker-local field
+from the shared campaign identity, retaining archive and extracted-matrix
+checksums in per-graph receipts/provenance. The regression test compares two
+campaign identities with different worker-local archive/raw/canonical hashes.
+CPU CI run 52943714920 passed with 110 tests.
+
+The initial manifest (identity
+`203184196c1fe7e84b8c3bf68d06c5cf0e1eec153a9294e6c71215a1bd607705`) is
+preserved as `campaign-initialization-attempt001.json`. The attempt produced
+zero graph bundles, verified by the main-branch tree. The active
+`campaign.json` was removed atomically with that backup so the corrected first
+worker can publish a fresh shared manifest. Nine VMs' diagnostic summaries and
+13 archive receipts are retained under
+`results/snap_dimacs10/experiment008/diagnostics/attempt001/`.
+
+The main workflow now pins the tested source commit above. The v11 numerical
+protocol is unchanged: SNAP rank 100, 31 seeds 0–30, master seed 2026, six
+methods, 100-iteration cap, patience 100, ten VMs, 32 CPU workers, one BLAS
+thread, and physical CUDA for EVA. Do not reuse experiment007 checkpoints or
+change numerical settings. The corrected dispatch is initiated by the workflow
+pin update; inspect its new run and confirm all ten VMs before claiming execution.

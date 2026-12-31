@@ -39,7 +39,7 @@ jobs:
       CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
       PYTHONDONTWRITEBYTECODE: '1'
       PYTHONPATH: ${{ github.workspace }}/src
-      HYPERPLANE_SWEEP_SOURCE_SHA: a9b1ec46d2c047d5175405be6131ecdd0ac00221
+      HYPERPLANE_SWEEP_SOURCE_SHA: e360d8b20aaaec28c767d9013f22ac23660f0e26
     steps:
       - name: Confirm host and expose provisioned user-scope Git before checkout
         shell: powershell
@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          ref: a9b1ec46d2c047d5175405be6131ecdd0ac00221
+          ref: e360d8b20aaaec28c767d9013f22ac23660f0e26
           fetch-depth: 0
           clean: false
 

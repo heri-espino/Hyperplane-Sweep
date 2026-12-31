@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "campaign_id": "experiment008",
+  "protocol_id": "hyperplane-sweep-protocol-v11",
+  "attempt": 1,
+  "workflow": {
+    "name": "SNAP and DIMACS10 — experiment008 with 100 rounding iterations",
+    "path": ".github/workflows/snap-100-iterations.yml",
+    "run_id": 52876379112,
+    "run_url": "https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52876379112",
+    "source_commit": "a9b1ec46d2c047d5175405be6131ecdd0ac00221",
+    "source_branch": "experiment008-snap-100-iterations"
+  },
+  "original_campaign_manifest": {
+    "path": "results/snap_dimacs10/experiment008/campaign.json",
+    "identity_sha256": "203184196c1fe7e84b8c3bf68d06c5cf0e1eec153a9294e6c71215a1bd607705",
+    "created_at_utc": "2026-12-31T01:10:44.701546+00:00",
+    "local_archive_hashes": {
+      "adaptive": "b28eb4448c1a50a6513c37a9fce665f0582f15cede7228c5c473fa7e717abd95",
+      "liveJournal": "0c4ba24bd3c77461e8a7961cecca02e38f90a8be022d0f4ddc6629c3732b676b"
+    }
+  },
+  "failure": {
+    "type": "campaign_identity_mismatch",
+    "stage": "campaign manifest registration, before graph execution",
+    "error": "Remote publication conflict: an existing result has a different campaign_identity_sha256; refusing overwrite",
+    "numerical_execution_started": false,
+    "eva_solves_verified": 0,
+    "rounding_trajectories_verified": 0,
+    "completed_graph_bundles": 0
+  },
+  "preflight": {
+    "uploaded_receipt_runners": [
+      "03",
+      "08",
+      "15",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23"
+    ],
+    "vm02": {
+      "runner": "PCAG103A-02",
+      "steps_1_through_12": "success",
+      "step_13": "in_progress_when_job_failed",
+      "artifact_uploaded": false,
+      "graph_receipt": "unavailable"
+    },
+    "common_values_in_nine_uploaded_receipts": {
+      "status": "passed",
+      "hardware_fingerprint": "89cc65f9517e517af6e585be1f0540e6700af5a225577f44ef7568a3460e8c5e",
+      "environment_fingerprint": "a2f0b14af48d3ac572904dc18a54b77c7013b5f39248b68c56846cefb1b241c3",
+      "conda_explicit_lock_sha256": "2618d48ca4c4eb752826c8c8b36c179545de67bd02acce86773c79dbdcbcde91",
+      "cpu_model": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+      "physical_cores": 24,
+      "logical_cores": 32,
+      "numba_threads_active": 32,
+      "gpu": "NVIDIA RTX 4500 Ada Generation",
+      "compute_capability": [
+        8,
+        9
+      ],
+      "driver": "596.86",
+      "gpu_memory_bytes": 25762988032,
+      "system_memory_bytes": 68333309952,
+      "python": "3.12.16",
+      "numba": "0.68.1",
+      "numpy": "2.4.6",
+      "scipy": "1.18.1",
+      "ntp_sync_status": "synchronized"
+    }
+  },
+  "artifact_ids": {
+    "15": 18320610215,
+    "18": 18320400645,
+    "19": 18319352562,
+    "20": 18318948526,
+    "21": 18318558746,
+    "22": 18320201712,
+    "23": 18318398979,
+    "03": 18318823691,
+    "08": 18319696704
+  },
+  "acquisition_receipts": [
+    {
+      "runner": "PCAG103A-03",
+      "graph": "amazon",
+      "archive_filename": "com-Amazon.tar",
+      "archive_sha256": "a4b3150474339971e29365a556ad56b99685f2310af50a74114a1f720787ed82",
+      "archive_bytes": 12894262,
+      "compression": "gzip",
+      "matrix_member": "com-Amazon/com-Amazon.mtx",
+      "raw_sha256": "a42f2ced834c89955ffd575af75cb043e44bce2cd249d88bfa2d4583985bc09e",
+      "source_url": "https://sparse.tamu.edu/MM/SNAP/com-Amazon.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-03",
+      "graph": "NLR",
+      "archive_filename": "NLR.tar",
+      "archive_sha256": "07498a2a1ce05dd5af5b56f46a3c9739e6ea723b175d4019a49f2a87f3228459",
+      "archive_bytes": 84917056,
+      "compression": "gzip",
+      "matrix_member": "NLR/NLR.mtx",
+      "raw_sha256": "a8e34c06d1b956ecb27cfb3d91b73212c89d0c515dee73e85903961d90488fc1",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/NLR.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-08",
+      "graph": "AS365",
+      "archive_filename": "AS365.tar",
+      "archive_sha256": "ab0df03ce169cde27180e4c7445ea07a9dfec785bcb936567cab1531d1904c1b",
+      "archive_bytes": 77269576,
+      "compression": "gzip",
+      "matrix_member": "AS365/AS365.mtx",
+      "raw_sha256": "cba17d92f0d493ee2d92e48210c63c0bee7ac79bd935536a1df3f1b53cbdc6f9",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/AS365.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-08",
+      "graph": "rgg_n_2_21",
+      "archive_filename": "rgg_n_2_21_s0.tar",
+      "archive_sha256": "d666ebac37dbf24ceb5f81e6450fedcab758d435deda5c52d8a9e03b5a47cfc8",
+      "archive_bytes": 58155699,
+      "compression": "gzip",
+      "matrix_member": "rgg_n_2_21_s0/rgg_n_2_21_s0.mtx",
+      "raw_sha256": "d1380762fb5c55ca4394842c5d9a5eb25291f2089d8d6abaeab7a29d357dcc17",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/rgg_n_2_21_s0.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-15",
+      "graph": "dblp",
+      "archive_filename": "com-DBLP.tar",
+      "archive_sha256": "9205574e7b8403e4f6498ebc8dde8c6a490b3ae175b25f1984a1bfd4c00ef0ff",
+      "archive_bytes": 7621076,
+      "compression": "gzip",
+      "matrix_member": "com-DBLP/com-DBLP.mtx",
+      "raw_sha256": "cf24d01a3d7da9db5af8d41df69734c11d9a90d36d877670239b45f3f73fe3f3",
+      "source_url": "https://sparse.tamu.edu/MM/SNAP/com-DBLP.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-15",
+      "graph": "rgg_n_2_22",
+      "archive_filename": "rgg_n_2_22_s0.tar",
+      "archive_sha256": "9cb57f4f9dd521ff7f2b617257f1ba2fa50f4e42fb8232f889e0b7e45899b6f2",
+      "archive_bytes": 121819483,
+      "compression": "gzip",
+      "matrix_member": "rgg_n_2_22_s0/rgg_n_2_22_s0.mtx",
+      "raw_sha256": "0cc868645ec6a65fd453813c68b6e255b41dca64c2ff7159a1fd189c4dea04a2",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/rgg_n_2_22_s0.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-18",
+      "graph": "delaunay_n21",
+      "archive_filename": "delaunay_n21.tar",
+      "archive_sha256": "d069b36f632fbc6063813a58de0f62aa6ddd2da0e081f5e70e8991c7e3087123",
+      "archive_bytes": 17267014,
+      "compression": "gzip",
+      "matrix_member": "delaunay_n21/delaunay_n21.mtx",
+      "raw_sha256": "2d8826bce98964c1b59fddee283b21b26e5dbebd8e22c6ce6c945a718c28ed40",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/delaunay_n21.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-18",
+      "graph": "youtube",
+      "archive_filename": "com-Youtube.tar",
+      "archive_sha256": "b2543477eb35517d7de7f84b4922e55f886ba15f8275bda3819c5d6f72e770f8",
+      "archive_bytes": 13755223,
+      "compression": "gzip",
+      "matrix_member": "com-Youtube/com-Youtube.mtx",
+      "raw_sha256": "0fde5f10d531dabfea4de5d80fe81778ec5bd78c3ce69b67c64eff7002aa0b51",
+      "source_url": "https://sparse.tamu.edu/MM/SNAP/com-Youtube.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-19",
+      "graph": "great-britain",
+      "archive_filename": "great-britain_osm.tar",
+      "archive_sha256": "960d7acda189e96439c859c3a11400a8fe171c4667c0c113f17c8808771f4e91",
+      "archive_bytes": 80011603,
+      "compression": "gzip",
+      "matrix_member": "great-britain_osm/great-britain_osm.mtx",
+      "raw_sha256": "72cb2375ac3b81b47d9eee0f8c3b8be45d72198ede7f32cdedd7ad13a79df997",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/great-britain_osm.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-20",
+      "graph": "hugetrace-00000",
+      "archive_filename": "hugetrace-00000.tar",
+      "archive_sha256": "7273ec2b0448f913788e5a842d128572ea1960a15e5f5668695900c7f41a15b3",
+      "archive_bytes": 43425453,
+      "compression": "gzip",
+      "matrix_member": "hugetrace-00000/hugetrace-00000.mtx",
+      "raw_sha256": "7a6017a19bb9be76a67d11c59e4232b321979ebccbb4b8c6529230a28ab72327",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/hugetrace-00000.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-21",
+      "graph": "hugetric-00000",
+      "archive_filename": "hugetric-00000.tar",
+      "archive_sha256": "10d94eae818004140a3133b0afe7d8f9c874f941f5c21e278228a3e6f0da7761",
+      "archive_bytes": 53121643,
+      "compression": "gzip",
+      "matrix_member": "hugetric-00000/hugetric-00000.mtx",
+      "raw_sha256": "91d16387f141b3d4b7ff1fe63a684f7624306fe1e3663630906942da2cfb5d3d",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/hugetric-00000.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-22",
+      "graph": "hugetric-00010",
+      "archive_filename": "hugetric-00010.tar",
+      "archive_sha256": "c84b862bf23d0805f66c99538c393c3966f2363a5627ed0d65404f55d3535bdb",
+      "archive_bytes": 73373186,
+      "compression": "gzip",
+      "matrix_member": "hugetric-00010/hugetric-00010.mtx",
+      "raw_sha256": "50a0ef16eb615c904867b97b65115169302ff302ac9993c2785bfd36a5469005",
+      "source_url": "https://sparse.tamu.edu/MM/DIMACS10/hugetric-00010.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    },
+    {
+      "runner": "PCAG103A-23",
+      "graph": "liveJournal",
+      "archive_filename": "com-LiveJournal.tar",
+      "archive_sha256": "0c4ba24bd3c77461e8a7961cecca02e38f90a8be022d0f4ddc6629c3732b676b",
+      "archive_bytes": 162389067,
+      "compression": "gzip",
+      "matrix_member": "com-LiveJournal/com-LiveJournal.mtx",
+      "raw_sha256": "bd22675dd3c5aa05a4c8e521c8ef665c606da954184738ddea36bdbee38f3750",
+      "source_url": "https://sparse.tamu.edu/MM/SNAP/com-LiveJournal.tar.gz",
+      "acquisition": "owner-provided OneDrive archive"
+    }
+  ],
+  "graph_failures": [
+    {
+      "runner": "PCAG103A-03",
+      "graph": "amazon",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-03",
+      "graph": "NLR",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-08",
+      "graph": "AS365",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-08",
+      "graph": "rgg_n_2_21",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-15",
+      "graph": "dblp",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-15",
+      "graph": "rgg_n_2_22",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-18",
+      "graph": "delaunay_n21",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-18",
+      "graph": "youtube",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-19",
+      "graph": "great-britain",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-20",
+      "graph": "hugetrace-00000",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-21",
+      "graph": "hugetric-00000",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-22",
+      "graph": "hugetric-00010",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    },
+    {
+      "runner": "PCAG103A-23",
+      "graph": "liveJournal",
+      "status": "failed_before_numerical_execution",
+      "error": "PublicationError: Remote publication conflict at results/snap_dimacs10/experiment008/campaign.json: an existing result has a different campaign_identity_sha256; refusing overwrite"
+    }
+  ],
+  "repository_check": {
+    "checked_main_commit": "8d64c6bd444409a95fc8e9df41b162d4dce0d51e",
+    "paths_under_graphs_directory": 0,
+    "campaign_manifest_was_only_file_under_experiment008_results": true
+  },
+  "repair": {
+    "source_branch": "fix/experiment008-campaign-identity",
+    "source_commit": "e360d8b20aaaec28c767d9013f22ac23660f0e26",
+    "ci_run_id": 52943714920,
+    "ci_run_url": "https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52943714920",
+    "ci_conclusion": "success",
+    "tests_passed": 110,
+    "code_change": "_stable_record excludes metadata.archive_sha256 from the shared campaign identity",
+    "acquisition_hashes_retained_in_graph_receipts": true,
+    "numerical_protocol_changed": false,
+    "old_manifest_backup": "results/snap_dimacs10/experiment008/campaign-initialization-attempt001.json",
+    "active_campaign_manifest_removed_for_clean_reinitialization": true
+  }
+}

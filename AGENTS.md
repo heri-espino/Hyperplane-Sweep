@@ -26,3 +26,18 @@ Use only `.github/workflows/snap-100-iterations.yml` for experiment008. It check
 Experiment008 is a separate campaign identity and must not resume experiment007 checkpoints or factors. It solves EVA once per graph under the unchanged rank-100 configuration, then runs the 100-iteration rounding cohort. Require local verification, atomic graph publication, remote artifact checksums, and independent EVA/rounding replay. Expected coverage is 15 graphs × 31 seeds × 6 methods = 2,790 trajectories. Compare experiment008 with experiment007 by graph/method/paired seed and report quality together with CPU and wall time. No result or speedup claim until the graph bundle and independent replay both pass.
 
 At the latest inspection, experiment007 recovery runs 52789011599 (two VM jobs still active) and 52856825106 (seven VM jobs active) had not terminated. Do not cancel them to make room for experiment008. The new workflow has a separate concurrency group; jobs will wait for their assigned self-hosted runners to become idle. VM13 remains excluded. BiqMac remains excluded.
+
+
+
+## Shared campaign identity and worker-local caches
+
+Campaign identity must bind cohort-wide immutable inputs, not worker-local acquisition
+state. In the SNAP worker, exclude `metadata.archive_sha256` from
+`_stable_record`/the shared `selected_graphs` snapshot: each VM imports only its
+assigned archive shard, so its local download-manifest entries differ. The raw and
+canonical graph hashes are also worker-local before graph loading and must remain
+outside the shared campaign identity. Preserve archive, extracted-matrix, raw and
+canonical hashes in the per-graph acquisition receipts and graph provenance.
+Never weaken source, protocol, registry, seed, hardware, software, or numerical
+configuration checks to resolve a campaign identity conflict. Add a regression
+test proving different local cache manifests produce the same cohort identity.
