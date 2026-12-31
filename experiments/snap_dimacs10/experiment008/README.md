@@ -47,9 +47,9 @@ Do not delete or overwrite these records. The two campaigns have different proto
 
 ## Source and execution
 
-- Frozen numerical source commit: `3e71964c3e98ea19c26f1ce3447928f88fcc1552`
+- Frozen numerical source commit: `a9b1ec46d2c047d5175405be6131ecdd0ac00221`
 - Source branch: `experiment008-snap-100-iterations`
-- Only `configs/protocol.yaml` differs from the v10 numerical source; the Python solver and rounding implementation are unchanged.
+- The v11 protocol and `scripts/run_snap_100_campaign.py` orchestration entry point are committed on the experiment branch. The `src/hyperplane_sweep/` numerical package, EVA solver, and six rounding implementations are unchanged from v10.
 - Main-branch workflow: `.github/workflows/snap-100-iterations.yml`
 - Durable graph output: `results/snap_dimacs10/experiment008/graphs/`
 - Campaign manifest: `results/snap_dimacs10/experiment008/campaign.json`
