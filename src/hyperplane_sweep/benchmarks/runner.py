@@ -12,20 +12,20 @@ from ..benchmarks.identity import source_fingerprint
 from ..objective import cut_weight
 from .persistence import atomic_json,atomic_npz,sha256
 
-def run_graph(graph,root,dataset_id,graph_id,starts,eva_config,rounding_config,master=2026,resume=False,*,benchmark=None,eva_store=None):
+def run_graph(graph,root,dataset_id,graph_id,starts,eva_config,rounding_config,master=2026,resume=False,*,benchmark=None,eva_store=None,factor_master=None):
     if benchmark is not None:
         expected=benchmark_rank(graph.n,benchmark)
         if eva_config.rank is not None and eva_config.rank!=expected:
             raise ValueError('EVA rank conflicts with benchmark protocol')
         eva_config=replace(eva_config,rank=expected)
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
-    identity={'source_sha256':source_fingerprint(),'graph':graph.digest(),'dataset_id':dataset_id,'benchmark':benchmark,'graph_id':graph_id,'starts':starts,'master':master,'eva':asdict(eva_config),'rounding':asdict(rounding_config),'machine':platform.node(),'numpy':np.__version__}
+    identity={'source_sha256':source_fingerprint(),'graph':graph.digest(),'dataset_id':dataset_id,'benchmark':benchmark,'graph_id':graph_id,'starts':starts,'master':master,'factor_master':master if factor_master is None else factor_master,'eva':asdict(eva_config),'rounding':asdict(rounding_config),'machine':platform.node(),'numpy':np.__version__}
     identity_path=root/'identity.json'
     if identity_path.exists():
         if not resume or json.loads(identity_path.read_text())!=identity:raise ValueError('Run identity mismatch or resume not requested')
     else: atomic_json(identity_path,identity)
     with threadpool_limits(limits=1):
-        factor_rng=rng(master,dataset_id,graph_id,stream=FACTOR)
+        factor_rng=rng(master if factor_master is None else factor_master,dataset_id,graph_id,stream=FACTOR)
         if eva_store is None:
             y,state=solve_eva(graph,factor_rng,eva_config,root/'eva',resume=resume and (root/'eva/checkpoint.json').exists())
             artifact=None
