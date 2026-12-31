@@ -24,7 +24,6 @@ The artifact identity binds:
 2. Resolved embedding rank and numerical EVA configuration.
 3. Initial RNG state (including the bit-generator state).
 4. EVA-only source fingerprint.
-5. NumPy, SciPy and Numba versions, plus Numba thread count.
 
 The storage and checkpoint_seconds settings are excluded because they control
 I/O, not the mathematical relaxation. Rounding methods, rounding seeds and
@@ -34,9 +33,11 @@ rounding-only code change does not invalidate a factor. Update
 src/hyperplane_sweep/eva/fingerprint.py whenever the numerical solver gains a
 new source dependency.
 
-The full package source fingerprint remains in the original solver state for
-campaign provenance. The separate EVA fingerprint is used only for factor
-compatibility.
+The full package source fingerprint and the original software, thread and machine
+metadata remain in the solver state for provenance. They are not part of the
+lookup key: a verified factor can be reused on another VM or with a different
+Numba thread count, provided the graph/configuration/RNG/EVA source identity
+matches and the current objective, feasibility and stationarity audits pass.
 
 ## Publication and verification
 
@@ -119,11 +120,21 @@ run_graph(
 )
 ~~~
 
+Keep the EVA initialization seed fixed while changing the rounding master seed:
+
+~~~python
+run_graph(..., master=2027, factor_master=2026, eva_store=store)
+~~~
+
+The separate factor_master parameter prevents a new set of rounding starts from
+silently requesting a different EVA initialization. If factor_master is omitted,
+it defaults to master for backward compatibility.
+
 Or set the environment variable and run the normal CLI:
 
 ~~~powershell
 $env:HYPERPLANE_SWEEP_EVA_STORE = "$env:LOCALAPPDATA\Hyperplane-Sweep\eva-artifacts"
-python reproduce.py --profile smoke
+python reproduce.py --profile smoke --master 2027 --factor-master 2026
 ~~~
 
 The cache is opt-in. Without --eva-store or the environment variable, the
