@@ -10,6 +10,7 @@ from hyperplane_sweep.rounding.hyperplane_sweep.arc_search import sweep
 from hyperplane_sweep.rounding.hyperplane_sweep.parallel_directions import batch
 from hyperplane_sweep.rounding import METHODS
 from hyperplane_sweep.benchmarks.analysis import paired_summary
+from hyperplane_sweep.benchmarks.runner import run_graph as run_graph_with_eva_store
 
 @pytest.fixture(autouse=True)
 def threads(): set_num_threads(min(2,get_num_threads()))
@@ -115,9 +116,14 @@ def test_eva_artifact_store_reuse_and_fail_closed(tmp_path):
         checkpoint_seconds=123.,
         storage='memmap',
     )
-    y2,state2,second=solve_eva_cached(
-        g,np.random.default_rng(123),cfg_io_only,store,folder=tmp_path/'unused'/'eva'
-    )
+    previous_threads=get_num_threads()
+    set_num_threads(1)
+    try:
+        y2,state2,second=solve_eva_cached(
+            g,np.random.default_rng(123),cfg_io_only,store,folder=tmp_path/'unused'/'eva'
+        )
+    finally:
+        set_num_threads(previous_threads)
     assert second['reused'] is True
     assert first['artifact_id']==second['artifact_id']
     assert first['factor_sha256']==second['factor_sha256']
@@ -140,3 +146,39 @@ def test_eva_artifact_store_reuse_and_fail_closed(tmp_path):
             g,np.random.default_rng(123),cfg,store,folder=tmp_path/'must-not-solve'/'eva'
         )
     assert not (tmp_path/'must-not-solve'/'eva').exists()
+
+
+def test_graph_runner_reuses_eva_across_rounding_masters(tmp_path):
+    g=signed()
+    eva_cfg=EVAConfig(
+        min_sweeps=4,
+        max_sweeps=20,
+        objective_window=3,
+        relative_tolerance=1e6,
+        angular_tolerance=np.pi,
+        unit_tolerance=1e-6,
+        stationarity_tolerance=np.pi,
+        checkpoint_seconds=1e9,
+    )
+    rounding_cfg=RoundingConfig(
+        regime='directions',direction_budget=2,max_rounds=3,workers=1
+    )
+    store=tmp_path/'shared-eva-store'
+    first_root=tmp_path/'rounding-master-2026'
+    run_graph_with_eva_store(
+        g,first_root,1,1,1,eva_cfg,rounding_cfg,
+        master=2026,factor_master=77,eva_store=store,
+    )
+    first=json.loads((first_root/'eva_summary.json').read_text())
+    assert first['artifact']['reused'] is False
+
+    second_root=tmp_path/'rounding-master-2027'
+    run_graph_with_eva_store(
+        g,second_root,1,1,1,eva_cfg,rounding_cfg,
+        master=2027,factor_master=77,eva_store=store,
+    )
+    second=json.loads((second_root/'eva_summary.json').read_text())
+    assert second['artifact']['reused'] is True
+    assert first['artifact']['artifact_id']==second['artifact']['artifact_id']
+    assert first['artifact']['factor_sha256']==second['artifact']['factor_sha256']
+    assert json.loads((second_root/'coverage.json').read_text())['status']=='complete'
