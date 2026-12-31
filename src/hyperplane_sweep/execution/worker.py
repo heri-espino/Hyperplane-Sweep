@@ -43,6 +43,11 @@ def _stable_record(record):
     # recorded separately after loading the graph.
     value.pop("raw_sha256", None)
     metadata = dict(value.get("metadata") or {})
+    # Archive checksums come from each worker's local download manifest. A VM
+    # only imports its assigned shard, so these values are not cohort-wide and
+    # must not enter the shared campaign identity. Preserve them in the
+    # per-graph acquisition receipts and graph provenance instead.
+    metadata.pop("archive_sha256", None)
     metadata.pop("canonical_graph_sha256", None)
     value["metadata"] = metadata
     return value

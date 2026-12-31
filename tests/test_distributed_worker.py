@@ -32,6 +32,69 @@ def make_remote(tmp_path):
     return repo
 
 
+def test_campaign_identity_ignores_worker_local_snap_archive_metadata(monkeypatch):
+    from dataclasses import dataclass, replace
+
+    @dataclass
+    class Config:
+        name: str
+
+    monkeypatch.setattr(
+        worker, "_build_configs",
+        lambda *args: (Config("eva"), Config("rounding")),
+    )
+    monkeypatch.setattr(worker, "source_fingerprint", lambda: "source-fingerprint")
+    monkeypatch.setattr(worker, "_git_source_state", lambda root: {
+        "commit": "a" * 40, "branch": "test", "working_tree_clean": True,
+    })
+    monkeypatch.setattr(worker, "_registry_identity", lambda benchmark: {
+        "path": "configs/datasets/snap_dimacs10.csv", "sha256": "b" * 64,
+    })
+
+    original = GraphRecord(
+        "snap_dimacs10", 2, 1, "adaptive",
+        "data/cache/snap_dimacs10/adaptive.mtx", "matrix_market",
+        expected_n=100, expected_m=200, raw_sha256="c" * 64,
+        metadata={
+            "collection": "DIMACS10",
+            "matrix": "adaptive",
+            "eva_rank": 100,
+            "archive_sha256": "d" * 64,
+            "canonical_graph_sha256": "e" * 64,
+        },
+    )
+    other_vm_cache = replace(
+        original,
+        raw_sha256="f" * 64,
+        metadata={
+            **original.metadata,
+            "archive_sha256": "1" * 64,
+            "canonical_graph_sha256": "2" * 64,
+        },
+    )
+    args = SimpleNamespace(
+        benchmark="snap_dimacs10", worker_count=10, master_seed=2026,
+    )
+    protocol = {"protocol_id": "hyperplane-sweep-protocol-v11"}
+    protocol_raw = b"frozen protocol v11"
+    seeds = list(range(31))
+
+    first, first_identity = worker._campaign_document(
+        args, [original], protocol, protocol_raw, seeds, capture_runtime=False,
+    )
+    second, second_identity = worker._campaign_document(
+        args, [other_vm_cache], protocol, protocol_raw, seeds, capture_runtime=False,
+    )
+
+    assert first_identity == second_identity
+    assert first["selected_graphs"] == second["selected_graphs"]
+    metadata = first["selected_graphs"][0]["metadata"]
+    assert metadata["collection"] == "DIMACS10"
+    assert metadata["matrix"] == "adaptive"
+    assert metadata["eva_rank"] == 100
+    assert "archive_sha256" not in metadata
+    assert "canonical_graph_sha256" not in metadata
+
 def test_worker_publishes_one_complete_graph_and_skips_it_after_local_reset(tmp_path, monkeypatch):
     graph_file = tmp_path / "tiny.txt"
     graph_file.write_text("6 6\n1 4 1\n1 5 1\n2 5 1\n2 6 1\n3 4 1\n3 6 1\n", encoding="ascii")

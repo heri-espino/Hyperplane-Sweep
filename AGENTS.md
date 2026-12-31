@@ -43,6 +43,7 @@ Before changing anything, inspect `README.md`, `AGENTS.md`, `HANDOFF.md`, all fi
 
 ## Execution and provenance
 
+- Shared campaign identity must contain cohort-wide immutable inputs, not worker-local cache state. For SNAP, exclude `metadata.archive_sha256` from `_stable_record`/`selected_graphs`: each VM imports only its assigned archives, so local download-manifest values differ. Keep archive and extracted-matrix SHA-256 values in per-graph acquisition receipts and graph provenance. Preserve stable registry fields and the common dataset-registry checksum. Regression-test campaign identity across different worker-local cache manifests.
 - Preserve raw inputs or durable source URLs, raw/canonical graph hashes, protocol/source/environment hashes, factor hashes, seed/RNG identities, full EVA and rounding traces, receipts, hardware/environment metadata, event logs, failures and artifact manifests.
 - Record per-sweep/per-round candidate/incumbent values, counters, wall/CPU times, stagnation, time-to-best, stop reason and overshoot. Do not report only final cuts.
 - Distinguish active algorithm time, JIT warm-up, checkpoint I/O and calendar elapsed including resume downtime.

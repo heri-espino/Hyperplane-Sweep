@@ -43,6 +43,16 @@ The first worker publishes `campaign.json`. Its identity binds the source/protoc
 - requested backend policy and worker count;
 - stable hardware fingerprint, software environment fingerprint and explicit Conda package-lock SHA-256.
 
+Worker-local acquisition/cache metadata must not enter this identity. In particular,
+SNAP `metadata.archive_sha256` is read from each VM's local
+`data/cache/snap_dimacs10/download_manifest.json`; a VM imports only its assigned
+graphs, so that field is not a cohort-wide input and can differ between workers.
+`_stable_record` therefore excludes it (as well as the already-excluded local raw
+and canonical graph hashes). Archive and extracted-matrix checksums remain
+mandatory in per-graph acquisition receipts and graph provenance. The regression
+test constructs two otherwise identical campaign records with different local
+archive/cache hashes and requires an identical campaign identity.
+
 `worker-id`, `worker-index`, local path and host-specific hardware measurements are not part of the shared campaign identity. They are recorded per graph. All eight workers must use the same worker count, graph selection, source/protocol, seed list, master seed, hardware fingerprint, software fingerprint and scientific settings. Changing a scientific parameter requires a new sequential campaign ID and protocol review.
 
 ## 3. Deterministic sharding

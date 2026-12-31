@@ -163,3 +163,20 @@ The initial implementation commit 6b41a8b0f9f53315a5e0fda7788cb0b19a548c50 passe
 ## Owner-approved full benchmark campaign (experiment007, v10)
 
 Execute all 71 G-Set and 15 SNAP/DIMACS10 graphs, 31 paired seeds, ten physical VMs. Common stopping: cap 1000, patience 100 except GW (no patience), KMeansNM fixed point. SNAP rank 100, G-Set prescribed rank. This supersedes the old eight-VM aggregate admission procedure only for experiment007, using a common exact stable hardware/software reference checked independently on every participating host; never admit mismatched runtimes. Retain older results, migrate completed v8 G-Set graphs in place, preserve failed evidence, no BiqMac or VM13. See docs/FULL_CAMPAIGN.md and the frozen assignment/reference files. Do not start another numerical cohort or merge without authorization.
+
+
+## Shared campaign identity: exclude worker-local SNAP archive cache fields
+
+The campaign manifest is shared by all workers, but each Windows VM imports only
+its assigned SNAP archives. The local
+`data/cache/snap_dimacs10/download_manifest.json` therefore contains different
+`archive_sha256` entries on different VMs. Those values must not be included in
+`selected_graphs` or the campaign identity. The canonical worker normalizer
+`_stable_record` excludes `metadata.archive_sha256`, as it already excludes
+worker-local raw and canonical graph hashes. Do not discard acquisition
+provenance: retain archive and extracted-matrix SHA-256 values in each graph's
+acquisition receipt and graph provenance. The regression test
+`test_campaign_identity_ignores_worker_local_snap_archive_metadata` verifies
+that different local cache states yield the same shared identity. Do not weaken
+hardware, environment, protocol, source, registry, seed, or numerical-configuration
+checks to resolve an identity mismatch.
