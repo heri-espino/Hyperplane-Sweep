@@ -1,6 +1,6 @@
-# Active G-Set/SNAP protocol v10 for Hyperplane-Sweep 0.8.1.dev0.
-protocol_id: hyperplane-sweep-protocol-v10
-status: gset_snap_full_31_seed_common_stopping
+# Active G-Set/SNAP protocol v11 for the separate 100-iteration SNAP campaign; G-Set settings unchanged.
+protocol_id: hyperplane-sweep-protocol-v11
+status: snap_100_iteration_cap_gset_unchanged_31_seed_common_stopping
 problem: weighted_max_cut_k2
 
 seed_policy:
@@ -84,7 +84,7 @@ rounding:
   snap_dimacs10:
     regime: patience
     iteration_patience: 100
-    max_iterations: 1000
+    max_iterations: 100
     gw_patience_enabled: false
   biqmac:
     regime: time
@@ -119,7 +119,7 @@ execution:
   cpu_fallback_allowed: false
   cuda_simulator_allowed_for_production: false
   cpu_role: parallel_rounding_graph_loading_objective_auditing_and_independent_verification
-  worker_count_default: 8
+  worker_count_default: 10  # experiment008 uses all ten approved VMs
   worker_assignment: stable_round_robin_registry_order
   max_graphs_per_worker_invocation: optional
   rounding_workers_default: 32
