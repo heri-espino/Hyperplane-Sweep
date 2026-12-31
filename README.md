@@ -61,6 +61,7 @@ See [scientific protocol](docs/EXPERIMENTAL_PROTOCOL.md), [release gates](docs/R
 | [EVA solver validation](experiments/eva_validation/README.md) | [Results](results/eva_validation/README.md) |
 | [G-set rounding benchmark](experiments/gset_rounding/README.md) | [Results](results/gset_rounding/README.md) |
 | [SNAP/DIMACS10 rounding benchmark](experiments/snap_dimacs10_rounding/README.md) | [Results](results/snap_dimacs10_rounding/README.md) |
+| [SNAP experiment008 — 100-iteration follow-up](experiments/snap_dimacs10/experiment008/README.md) | [Results](results/snap_dimacs10/experiment008/) |
 | [Fixed direction budget comparison](experiments/fixed_direction_budget/README.md) | [Results](results/fixed_direction_budget/README.md) |
 | [Equal wall-time comparison](experiments/equal_time_budget/README.md) | [Results](results/equal_time_budget/README.md) |
 | [Stopping policy sensitivity](experiments/stopping_sensitivity/README.md) | [Results](results/stopping_sensitivity/README.md) |
