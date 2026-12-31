@@ -99,3 +99,33 @@ methods, 100-iteration cap, patience 100, ten VMs, 32 CPU workers, one BLAS
 thread, and physical CUDA for EVA. Do not reuse experiment007 checkpoints or
 change numerical settings. The corrected dispatch is initiated by the workflow
 pin update; inspect its new run and confirm all ten VMs before claiming execution.
+
+
+## Reusable EVA artifact store — feature branch
+
+Owner clarified that the current EVA solves have already completed; do not
+re-solve them merely to test this storage feature. The next engineering task is
+to make future rounding campaigns reuse a verified factor rather than rerun
+EVA.
+
+- Feature branch: feature/eva-artifact-reuse, based on main at
+  f8219e63acd316a6951697c56b815e3573180019.
+- New EVAArtifactStore and solve_eva_cached APIs store converged factors in
+  immutable, content-addressed directories outside Git.
+- Identity binds graph hash, resolved rank, mathematical EVA configuration,
+  initial RNG state, EVA-only source fingerprint and numerical software/thread
+  versions. Rounding-only code changes do not invalidate the factor.
+- Every load checks factor checksum, graph/config/RNG/source identity, objective,
+  unit-norm feasibility and stationarity. Corrupt or incomplete artifacts fail
+  closed. No silent overwrite or automatic fallback solve.
+- run_graph accepts an explicit eva_store; the CLI accepts --eva-store or
+  HYPERPLANE_SWEEP_EVA_STORE.
+- docs/EVA_ARTIFACTS.md documents identity, persistence, usage, transfer and
+  limitations. Factor arrays remain outside Git.
+- Existing experiment007/008 workflows and pinned numerical commits are
+  intentionally unchanged. No active run is cancelled or modified.
+- Legacy factors from prior VM-local run directories are not auto-imported.
+  If needed, build a separate audited importer using their original receipts,
+  factor checksums and graph identities.
+- Validation is pending the feature-branch CI run. Do not merge this branch
+  without owner authorization.
