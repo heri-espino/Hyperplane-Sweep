@@ -118,8 +118,9 @@ EVA.
 - Every load checks factor checksum, graph/config/RNG/source identity, objective,
   unit-norm feasibility and stationarity. Corrupt or incomplete artifacts fail
   closed. No silent overwrite or automatic fallback solve.
-- run_graph accepts an explicit eva_store; the CLI accepts --eva-store or
-  HYPERPLANE_SWEEP_EVA_STORE.
+- run_graph accepts an explicit eva_store and a factor_master independent of
+  the rounding master seed; the CLI exposes --eva-store, --master and
+  --factor-master (or HYPERPLANE_SWEEP_EVA_STORE).
 - docs/EVA_ARTIFACTS.md documents identity, persistence, usage, transfer and
   limitations. Factor arrays remain outside Git.
 - Existing experiment007/008 workflows and pinned numerical commits are
