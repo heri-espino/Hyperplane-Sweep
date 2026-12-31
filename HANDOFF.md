@@ -41,3 +41,21 @@ PCAG103A-02 manual execution reproduced WinError 5 at the destination factor slo
 ## Seven-VM SNAP retry isolated from still-running workers
 
 The nine-VM recovery run 52789011599 did not terminate: PCAG103A-15 and PCAG103A-20 remain in progress; seven jobs (03,08,18,19,21,22,23) are failed. GitHub refused `rerun_failed_workflow_run_jobs` with HTTP 403 because the workflow is still running. A separate workflow `.github/workflows/resume-snap-seven-vms.yml` is therefore committed with its own concurrency group and only those seven failed runner labels. It excludes VM02 (separate LiveJournal recovery) and VMs 15/20 (do not duplicate active jobs). It reuses the pinned v10 numerical source `76d1bc5cfe22516ae908bb05231e662597e486ab`, local OneDrive archive import, exact experiment007 assignments, and preflight/recovery inventory. The worker itself verifies remote graph completion and skips already published graphs; otherwise it resumes from the original local manifest/checkpoints or performs a first execution only when no prior local run exists. It does not delete checkpoints or modify numerical settings. Since the older nine-VM run remains open, two active jobs may still publish; the new run excludes those machines. All seven PCs must be powered on and their listeners online. No graph completion is claimed until remote verification succeeds. VM02 still requires manual detached-checkpoint recovery; do not rerun its standard EVA checkpoint path.
+
+
+## SNAP experiment008 — 100-iteration follow-up
+
+Owner approved a separate SNAP campaign to reduce the rounding ceiling while retaining the original experiment007 as historical high-budget evidence.
+
+- Campaign: `experiment008`; protocol: `hyperplane-sweep-protocol-v11`.
+- Frozen source branch: `experiment008-snap-100-iterations`.
+- Exact numerical source commit: `3e71964c3e98ea19c26f1ce3447928f88fcc1552`. The branch changes only `configs/protocol.yaml` from the v10 source; the Python solver and rounding kernels are unchanged.
+- SNAP rounding cap: 100 native iterations per method/seed; iteration patience remains 100; GW patience disabled; KMeansNM fixed-point stopping unchanged.
+- EVA remains unchanged: rank 100, maximum 10,000 sweeps, same precision, solver, convergence criteria and factor RNG.
+- All 15 SNAP/DIMACS10 graphs; 31 paired seeds 0–30; master seed 2026; PCG64; six methods (GW, KMeansNM, HS, CHS, PHS32, PHS96).
+- Ten approved VMs; worker count 10 in the v11 campaign identity; 32 CPU workers for rounding and one BLAS thread per VM; physical CUDA required for EVA.
+- Workflow: `.github/workflows/snap-100-iterations.yml`; durable output: `results/snap_dimacs10/experiment008/`; protocol and experiment record: `experiments/snap_dimacs10/experiment008/`.
+
+The previous 1,000-iteration experiment007 remains untouched at `experiments/snap_dimacs10/iterations1000-patience100-seeds31/`. Experiment008 has a new campaign identity and must not resume experiment007 checkpoints or factors; it recomputes one EVA factor per graph under the unchanged configuration. The workflow imports the same owner-provided OneDrive archives, validates their bytes and canonical graph identities, and uses the existing non-admin Conda environment. Each graph is locally verified, atomically published, then independently re-solved/replayed from the remote bundle. Expected complete coverage is 2,790 method/seed trajectories over 15 graphs. No quality or runtime conclusions until verification passes.
+
+At the last status inspection, experiment007 runs 52789011599 and 52856825106 still had active jobs. Experiment008 must not cancel them. Its workflow uses a separate concurrency group, so its ten jobs queue on each self-hosted runner until the old job on that machine releases it. Runner-index map: 02→0, 03→1, 08→2, 15→3, 18→4, 19→5, 20→6, 21→7, 22→8, 23→9. VM13 and BiqMac remain excluded.
