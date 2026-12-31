@@ -50,8 +50,10 @@ EVAArtifactStore / solve_eva_cached and a persistent path outside the Git
 checkout (for Windows VMs, normally under %LOCALAPPDATA%\Hyperplane-Sweep\).
 Do not commit factor arrays or treat a worker-local checkpoint as a durable
 cross-experiment artifact. Reuse is opt-in and requires an exact graph/rank/
-numerical-config/RNG/EVA-source/software identity plus checksum, objective,
-unit-norm and stationarity verification. Corrupt or incomplete artifacts must
+numerical-config/RNG/EVA-source identity plus checksum, objective,
+unit-norm and stationarity verification. Preserve the original software and
+hardware environment in provenance, but do not require an identical thread count
+or host merely to reuse a verified factor. Corrupt or incomplete artifacts must
 fail closed; never silently overwrite them or trigger a fresh solve. Read
 docs/EVA_ARTIFACTS.md before changing the store or its identity rules.
 
