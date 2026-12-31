@@ -17,9 +17,7 @@ import os
 import shutil
 import tempfile
 
-import numba
 import numpy as np
-import scipy
 
 from ..benchmarks.persistence import atomic_json, sha256
 from ..objective import factor_objective
@@ -81,12 +79,6 @@ class EVAArtifactStore:
             "config": _normalised_config(asdict(config), rank),
             "initial_rng": copy.deepcopy(rng.bit_generator.state),
             "eva_solver_sha256": eva_solver_fingerprint(),
-            "software": {
-                "numpy": np.__version__,
-                "scipy": scipy.__version__,
-                "numba": numba.__version__,
-                "numba_threads": numba.get_num_threads(),
-            },
         }
 
     @staticmethod
@@ -104,10 +96,6 @@ class EVAArtifactStore:
             "rank": rank,
             "eva_source_sha256": identity["eva_solver_sha256"],
             "initial_rng": identity["initial_rng"],
-            "numpy": identity["software"]["numpy"],
-            "scipy": identity["software"]["scipy"],
-            "numba": identity["software"]["numba"],
-            "threads": identity["software"]["numba_threads"],
         }
         for key, expected in checks.items():
             if saved.get(key) != expected:
