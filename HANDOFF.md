@@ -113,8 +113,10 @@ EVA.
 - New EVAArtifactStore and solve_eva_cached APIs store converged factors in
   immutable, content-addressed directories outside Git.
 - Identity binds graph hash, resolved rank, mathematical EVA configuration,
-  initial RNG state, EVA-only source fingerprint and numerical software/thread
-  versions. Rounding-only code changes do not invalidate the factor.
+  initial RNG state and EVA-only source fingerprint. Software, thread and
+  machine metadata remain provenance but do not prevent a verified factor from
+  being reused on another compatible host. Rounding-only code changes do not
+  invalidate the factor.
 - Every load checks factor checksum, graph/config/RNG/source identity, objective,
   unit-norm feasibility and stationarity. Corrupt or incomplete artifacts fail
   closed. No silent overwrite or automatic fallback solve.
