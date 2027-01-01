@@ -1,5 +1,5 @@
-name: Resume SNAP experiment008 — retry001 on nine VMs
-# Recovery dispatch for failed workers only. Preserve the frozen v11 protocol and experiment007.
+name: Resume SNAP experiment008 — retry002 on ten VMs
+# Retry002 resumes experiment008 under its original source and campaign identity. A separately hashed runtime shim closes the Windows EVA checkpoint mapping after restore.
 on:
   push:
     branches: [main]
@@ -8,19 +8,20 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: snap-100-iteration-experiment008-retry001
+  group: snap-100-iteration-experiment008-retry002
   cancel-in-progress: false
 jobs:
   snap:
-    name: SNAP retry001 on PCAG103A-${{ matrix.label }}
+    name: SNAP retry002 on PCAG103A-${{ matrix.label }}
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 10
       matrix:
         include:
           - { label: '02', worker_index: 0 }
           - { label: '03', worker_index: 1 }
           - { label: '08', worker_index: 2 }
+          - { label: '15', worker_index: 3 }
           - { label: '18', worker_index: 4 }
           - { label: '19', worker_index: 5 }
           - { label: '20', worker_index: 6 }
@@ -188,6 +189,37 @@ jobs:
           $evidence = Join-Path $env:RUNNER_TEMP "snap-100-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 
+      - name: Prepare and verify the frozen-source checkpoint mapping shim
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $evidence = Join-Path $env:RUNNER_TEMP "snap-100-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+          $patchCommit = "451ac74d3d94d016ca615ce05a40a7538147d00f"
+          git fetch origin main --no-tags
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the pinned recovery-shim commit." }
+          $patchRef = "{0}:recovery/experiment008/checkpoint_mmap_release.py" -f $patchCommit
+          $patchSource = @(git show $patchRef)
+          if ($LASTEXITCODE -ne 0 -or $patchSource.Count -eq 0) { throw "Could not read the pinned checkpoint mapping shim." }
+          $patchText = [string]::Join([Environment]::NewLine, [string[]]$patchSource) + [Environment]::NewLine
+          $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          $patch = Join-Path $evidence "checkpoint_mmap_release.py"
+          [System.IO.File]::WriteAllText($patch, $patchText, $utf8NoBom)
+          $patchHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $patch).Hash.ToLowerInvariant()
+          $receipt = @{
+            recovery_patch = "recovery/experiment008/checkpoint_mmap_release.py"
+            recovery_patch_commit = $patchCommit
+            recovery_patch_sha256 = $patchHash
+            source_commit_sha = $env:HYPERPLANE_SWEEP_SOURCE_SHA
+            campaign_id = "experiment008"
+            protocol_id = "hyperplane-sweep-protocol-v11"
+            operation = "close the read-only EVA checkpoint mapping after its final copied row"
+            numerical_algorithm_or_parameters_changed = $false
+          }
+          $receipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $evidence "checkpoint-mmap-release-receipt.json") -Encoding UTF8
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "SNAP_CHECKPOINT_MMAP_PATCH=$patch$([Environment]::NewLine)", $utf8NoBom)
+          Write-Host "Pinned recovery shim SHA-256: $patchHash"
+
       - name: Import original local archives and execute experiment008 SNAP graphs
         shell: powershell
         run: |
@@ -199,8 +231,18 @@ jobs:
             throw "The supplied OneDrive SNAP folder is not visible to the runner account."
           }
           $script = Join-Path $evidence "run_local_snap.py"
-          $script = Join-Path $env:GITHUB_WORKSPACE "scripts\run_snap_100_campaign.py"
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python $script
+          $launcher = Join-Path $evidence "run_snap_100_campaign_with_mmap_shim.py"
+          @'
+          import os
+          import runpy
+
+          runpy.run_path(
+              os.environ["SNAP_CHECKPOINT_MMAP_PATCH"],
+              run_name="experiment008_checkpoint_mmap_release",
+          )
+          runpy.run_path("scripts/run_snap_100_campaign.py", run_name="__main__")
+          '@ | Set-Content -LiteralPath $launcher -Encoding UTF8
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python $launcher
           if ($LASTEXITCODE -ne 0) { throw "One or more experiment008 SNAP tasks failed; inspect graph-status.json. Inputs and checkpoints remain intact." }
 
 
