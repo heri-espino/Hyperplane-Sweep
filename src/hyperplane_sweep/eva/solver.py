@@ -14,7 +14,7 @@ from .coloring import color_groups
 from .cpu_backend import update_rows
 from .memory_planner import prescribed_rank, memory_plan
 from .convergence import audit_factor
-from .checkpoint import save_checkpoint, load_checkpoint
+from .checkpoint import save_checkpoint, restore_checkpoint
 from ..benchmarks.identity import source_fingerprint
 from ..objective import factor_objective
 
@@ -114,9 +114,7 @@ def solve_eva(graph, rng, config=EVAConfig(), folder=None, resume=False):
         y = np.empty((n, rank), dtype=c.dtype)
 
     if resume:
-        old, state = load_checkpoint(root, identity)
-        for i in range(0, n, 4096):
-            y[i:i + 4096] = old[i:i + 4096]
+        state = restore_checkpoint(root, identity, y, chunk_rows=4096)
         history = list(state["history"])
         trace = {key: list(state.get("trace", _empty_trace())[key]) for key in EVA_TRACE_KEYS}
         start_sweep = int(state["sweep"])
