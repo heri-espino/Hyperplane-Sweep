@@ -22,3 +22,30 @@ def load_checkpoint(folder,identity):
     root=Path(folder); rec=json.loads((root/'checkpoint.json').read_text()); p=root/f"factor-{rec['slot']}.npy"
     if rec['state']['identity']!=identity or sha256(p)!=rec['sha256']: raise ValueError('Checkpoint identity or checksum mismatch')
     return np.load(p,mmap_mode='r',allow_pickle=False),rec['state']
+
+ 
+def restore_checkpoint(folder, identity, destination, chunk_rows=4096):
+    """Copy a read-only checkpoint mapping into working storage, then close it.
+
+    On Windows, retaining the old mapping prevents the two-slot checkpoint
+    writer from atomically replacing that factor file on the next rotation.
+    Copying in bounded row blocks avoids allocating a second full factor.
+    """
+    if chunk_rows < 1:
+        raise ValueError("chunk_rows must be positive")
+    source, state = load_checkpoint(folder, identity)
+    try:
+        if source.shape != destination.shape:
+            raise ValueError(
+                f"Checkpoint shape {source.shape} does not match destination "
+                f"shape {destination.shape}"
+            )
+        for start in range(0, source.shape[0], chunk_rows):
+            stop = min(start + chunk_rows, source.shape[0])
+            destination[start:stop] = source[start:stop]
+    finally:
+        mapping = getattr(source, "_mmap", None)
+        if mapping is not None and not mapping.closed:
+            mapping.close()
+        del source
+    return state
