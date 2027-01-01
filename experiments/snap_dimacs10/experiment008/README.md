@@ -101,3 +101,31 @@ The retry workflow additionally archives compact local verification and
 execution receipts for diagnosis. It does not alter the experiment008
 scientific protocol or reuse experiment007 factors/checkpoints. Final coverage
 remains pending until all 15 graph bundles pass independent verification.
+
+
+## Recovery attempt retry002 — frozen-source checkpoint shim
+
+Retry001 exposed a Windows EVA checkpoint mapping lock on PCAG103A-23.
+See the run artifact 18381375627: the resumed solver retained a read-only
+memmap after copying the factor into working storage. Two-slot checkpoint
+rotation then failed with WinError 5 when replacing the still-mapped factor.
+The resulting missing EVA summary correctly caused independent verification
+to fail.
+
+Retry002 is Actions run
+https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53130802148.
+It resumes the same experiment008 campaign under the original source SHA
+e360d8b20aaaec28c767d9013f22ac23660f0e26 and protocol v11. It includes all
+ten original worker indices and preserves the frozen numerical settings.
+A checksum-recorded runtime shim closes the read-only factor mapping after
+the final row is copied. The shim changes no numerical array values or
+experiment parameters. Its source is
+recovery/experiment008/checkpoint_mmap_release.py, pinned at commit
+451ac74d3d94d016ca615ce05a40a7538147d00f. Each worker artifact must contain
+the exact patch source and SHA-256 receipt.
+
+A separate source-level repair is available in draft PR #4. Do not use its
+new source commit to resume experiment008 because the source fingerprint is
+part of the campaign identity. Use that repair for future campaigns after
+review/integration. Retry002 was queued at dispatch; check runner pickup and
+the shim self-test before interpreting any job as active numerical work.
