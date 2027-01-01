@@ -11,6 +11,7 @@ from .memory_planner import prescribed_rank,memory_plan
 from .convergence import audit_factor
 from .checkpoint import save_checkpoint,load_checkpoint
 from ..benchmarks.identity import source_fingerprint
+from .fingerprint import eva_solver_fingerprint
 from ..objective import factor_objective
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ def solve_eva(graph,rng,config=EVAConfig(),folder=None,resume=False):
     if root: root.mkdir(parents=True,exist_ok=True)
     if (c.storage=='memmap' or resume) and root is None: raise ValueError('Folder required')
     if root and (root/'checkpoint.json').exists() and not resume: raise FileExistsError('Existing checkpoint: explicit resume required')
-    identity={'source_sha256':source_fingerprint(),'graph_sha256':graph.digest(),'rank':r,'config':asdict(c),'initial_rng':rng.bit_generator.state,'numpy':np.__version__,'scipy':scipy.__version__,'numba':numba.__version__,'threads':numba.get_num_threads(),'machine':platform.node()}
+    identity={'source_sha256':source_fingerprint(),'eva_source_sha256':eva_solver_fingerprint(),'graph_sha256':graph.digest(),'rank':r,'config':asdict(c),'initial_rng':rng.bit_generator.state,'numpy':np.__version__,'scipy':scipy.__version__,'numba':numba.__version__,'threads':numba.get_num_threads(),'machine':platform.node()}
     backend=None
     if c.backend=='cuda':
         from .cuda_backend import CUDABackend

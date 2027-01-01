@@ -13,3 +13,5 @@
 
 - [ ] Audit the native Biq Mac archive and certified references and approve the proposed 48-start design.
 - [ ] Verify cohort coverage before inference, reconcile the publication palette and plot layout with the manuscript, and validate timing and display horizons using the recorded measurements.
+
+- [ ] Validate the opt-in local EVA artifact store under large-factor disk pressure, Windows restart/power-loss scenarios and cross-VM transfer. Unit tests cover publication, reuse and corruption rejection; production shared storage and legacy-factor migration remain open.
