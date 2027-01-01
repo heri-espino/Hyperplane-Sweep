@@ -81,3 +81,23 @@ No numerical parameter or protocol setting changed. The 100-iteration cap, patie
 **Findings:** pending. No quality, speedup, or inferential claim is made until the verified cohort is available.
 
 **Next:** produce a graph-by-method comparison of final cuts, trajectories, CPU time, wall time, and stopping reasons against experiment007. Preserve missing or failed graph-seed-method outcomes explicitly.
+
+ 
+## Recovery dispatch retry001
+
+The corrected original dispatch is GitHub Actions run
+https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/52944337055.
+At retry dispatch, Amazon and DBLP were complete and independently verified;
+PCAG103A-15 remained active. Nine other worker jobs had failed. A separate
+recovery workflow,
+https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53086751603,
+retries only those nine workers while preserving the original v11 numerical
+source, protocol, worker indices, campaign identity, graph assignments, seeds,
+and local checkpoint paths. It excludes PCAG103A-15 to avoid concurrent access
+to its active worker directory. Already published graphs are skipped by the
+existing worker; incomplete local graphs resume from their saved checkpoints.
+
+The retry workflow additionally archives compact local verification and
+execution receipts for diagnosis. It does not alter the experiment008
+scientific protocol or reuse experiment007 factors/checkpoints. Final coverage
+remains pending until all 15 graph bundles pass independent verification.
