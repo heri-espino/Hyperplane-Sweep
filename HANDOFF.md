@@ -165,3 +165,40 @@ execution and event receipts (not large factor/trajectory arrays) so any
 verification failure can be diagnosed. Preserve all attempt artifacts and
 do not overwrite completed graph bundles. The original run and experiment007
 remain untouched.
+
+
+## Experiment008 retry002 — Windows EVA checkpoint recovery
+
+Retry001 (Actions run 53086751603) failed. Its PCAG103A-23 artifact
+18381375627 showed WinError 5 when the two-slot EVA checkpoint writer tried
+to replace factor-0.npy / factor-1.npy. The solver retained a read-only
+NumPy memmap from load_checkpoint after copying it into its writable working
+factor. When checkpoint rotation returned to that mapped slot, Windows
+refused the atomic replacement. The missing eva_summary.json was a downstream
+consequence; independent verification correctly rejected the incomplete
+graph. This is not a CUDA initialization or numerical convergence failure.
+
+A source-level fix and tests are preserved in draft PR #4
+(fix/windows-checkpoint-mmap-close -> fix/experiment008-campaign-identity).
+It closes the mapped factor after bounded chunked restore. CPU CI run
+53130421969 passed 112 tests and compileall. That source change changes the
+source fingerprint and campaign identity, so it must NOT be applied directly
+to the existing experiment008 local checkpoints.
+
+The current recovery run is retry002, Actions run 53130802148. It retains the
+frozen experiment008 source commit e360d8b20aaaec28c767d9013f22ac23660f0e26,
+protocol v11, original campaign identity, 31 seeds, six methods, rank-100
+SNAP EVA, 100-iteration rounding cap, patience 100, 32 workers and original
+worker indices. It targets all ten VMs (02,03,08,15,18,19,20,21,22,23).
+A separate runtime-only shim from recovery/experiment008/
+checkpoint_mmap_release.py closes the mmap after the final copied row without
+changing numerical values. Its exact commit and SHA-256 are recorded in each
+worker's uploaded evidence artifact. The original local worker directories and
+checkpoints are reused; remote-completed graph bundles are skipped.
+
+At dispatch, retry002 jobs were queued and waiting for their matching
+self-hosted runners. Do not interpret queued jobs as numerical execution.
+Monitor run 53130802148, confirm the shim self-test passes on every worker
+before graph execution, and preserve all per-VM diagnostics. The experiment
+remains incomplete until all 15 remote graph bundles pass independent
+verification.
