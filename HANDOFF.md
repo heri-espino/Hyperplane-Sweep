@@ -132,3 +132,36 @@ EVA.
   factor checksums and graph identities.
 - Validation is pending the feature-branch CI run. Do not merge this branch
   without owner authorization.
+
+ 
+## Experiment008 — retry001 recovery dispatch
+
+The corrected v11 experiment008 run is 52944337055 (source campaign commit
+e360d8b20aaaec28c767d9013f22ac23660f0e26). At the latest inspection,
+Amazon and DBLP are complete and independently verified (2/15 graphs).
+PCAG103A-15 remains active on its original assigned work. The other nine
+workers had completed with failed job conclusions; their graph-execution
+steps were cancelled on eight hosts, while PCAG103A-23 attempted liveJournal
+and reported verification_failed. Its uploaded artifact confirms the failure
+occurred after local graph execution began; the detailed local verification
+receipt was not included in the original artifact.
+
+A recovery-only workflow was added on main:
+.github/workflows/resume-snap-100-experiment008.yml, run 53086751603
+(retry001). It retries only the nine failed labels 02,03,08,18,19,20,21,22,23
+and preserves their original worker indices 0,1,2,4,5,6,7,8,9. PCAG103A-15
+is deliberately excluded while its original job remains active. The retry
+uses the same source SHA, v11 protocol, 100 rounding-iteration cap, 31 seeds,
+six methods, rank-100 EVA, 32 CPU workers, one BLAS thread and physical CUDA
+requirement. It does not create a new scientific campaign or change numerical
+parameters.
+
+The existing worker checks remote completion and skips already published
+graphs; otherwise it resumes the same worker-local checkpoints under the same
+worker identity. A retry workflow concurrency group distinct from the original
+run allows the nine non-overlapping hosts to proceed while PCAG103A-15 remains
+active. The retry workflow also uploads compact local verification, coverage,
+execution and event receipts (not large factor/trajectory arrays) so any
+verification failure can be diagnosed. Preserve all attempt artifacts and
+do not overwrite completed graph bundles. The original run and experiment007
+remain untouched.
