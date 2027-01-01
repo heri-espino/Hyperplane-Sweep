@@ -180,3 +180,36 @@ acquisition receipt and graph provenance. The regression test
 that different local cache states yield the same shared identity. Do not weaken
 hardware, environment, protocol, source, registry, seed, or numerical-configuration
 checks to resolve an identity mismatch.
+
+
+## Windows EVA two-slot checkpoint mapping lifecycle
+
+The experiment008 retry001 diagnostics from PCAG103A-23 (Actions run
+53086751603, artifact 18381375627) exposed a Windows-specific resume defect.
+The solver loaded the active EVA factor with `np.load(..., mmap_mode="r")`,
+copied it into its writable working factor in chunks, but retained the mapping
+for the rest of the solve. The two-slot checkpoint writer later rotated back
+to that mapped factor path. Windows rejected the atomic replacement with
+WinError 5. The failed EVA receipt then lacked `eva_summary.json`, so
+independent graph verification correctly failed. This is a checkpoint
+file-handle lifecycle defect, not a numerical convergence or CUDA defect.
+
+The source-level repair is on branch
+`fix/windows-checkpoint-mmap-close`: `restore_checkpoint` copies the
+read-only mapping into the existing destination in bounded 4096-row blocks,
+then explicitly closes the mapping in a `finally` block before returning
+the saved state. The EVA solver uses this helper on resume. Regression tests
+cover two-slot rotation, explicit mapping closure, and closure when the copy
+fails. CPU CI run 53130421969 passed: 112 tests and `compileall`.
+
+**Do not apply this new source commit directly to an in-flight experiment008
+worker directory.** The package source fingerprint and campaign identity
+include the source code, so a normal source update correctly rejects the
+existing experiment008 checkpoints. The experiment008 recovery must retain
+the original pinned source SHA e360d8b20aaaec28c767d9013f22ac23660f0e26
+and use a separately versioned, checksum-recorded runtime compatibility shim
+that closes the mapping immediately after the final restore chunk. The shim
+must not change numerical arrays, seeds, stopping rules, EVA settings,
+rounding implementations, or worker identity. Preserve the shim source and
+SHA-256 in the recovery artifact. Future new campaigns should use the
+source-level repair after it is reviewed and integrated.
