@@ -151,7 +151,8 @@ def atomic_bytes(path, data):
             if path.read_bytes() != data:
                 raise PublicationConflict("Local recovery race: " + path.name)
         else:
-            os.replace(name, path)
+            from hyperplane_sweep.benchmarks.persistence import atomic_replace
+            atomic_replace(name, path)
     finally:
         Path(name).unlink(missing_ok=True)
 
@@ -163,6 +164,8 @@ class GraphBackup:
         self.binding = None
         self.seen = set()
         self.pending = []
+        self.adapter_sha256 = digest(Path(__file__).read_bytes())
+        self.adapter_commit = os.environ.get("GITHUB_SHA")
 
     def paths(self, seed, method):
         if seed not in range(31) or method not in METHODS:
@@ -256,6 +259,7 @@ class GraphBackup:
                 record = json.loads(self.store.read(blobs[path]))
                 if (record.get("status") != "partial_recovery" or record.get("seed_id") != seed
                         or record.get("method") != method or record.get("binding_sha256") != digest(json_bytes(self.binding))
+                        or not re.fullmatch(r"[0-9a-f]{64}", str(record.get("adapter_sha256", "")))
                         or set(record.get("files", {})) != set(names)):
                     raise PublicationConflict("Invalid backup manifest: " + path)
                 if any(p not in blobs for p in names):
@@ -291,6 +295,7 @@ class GraphBackup:
         if self.binding is None:
             return
         while len(self.pending) >= BATCH or (final and self.pending):
+            started = time.perf_counter_ns()
             group = self.pending[:BATCH]
             files = {"binding.json": json_bytes(self.binding)}
             for seed, method in group:
@@ -304,9 +309,10 @@ class GraphBackup:
                 files[m + "/backup.json"] = json_bytes({
                     "status": "partial_recovery", "seed_id": seed, "method": method,
                     "binding_sha256": digest(json_bytes(self.binding)),
+                    "adapter_sha256": self.adapter_sha256,
+                    "adapter_commit": self.adapter_commit,
                     "files": {p: digest(data) for p, data in payload.items()},
                 })
-            started = time.perf_counter_ns()
             commit = self.store.append(files)
             self.seen.update(group)
             del self.pending[:len(group)]
