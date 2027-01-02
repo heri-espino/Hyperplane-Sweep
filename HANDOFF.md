@@ -247,3 +247,22 @@ No partial results are guaranteed durable before their remote commit.
 An abrupt shutdown cannot flush the final remainder. A manual run may
 start only after the new workflow's regression validation passes; physical
 VM integration remains unverified at implementation time.
+
+
+## Owner-directed SNAP experiment008 rounding-only recovery — 2027-01-02
+
+The owner explicitly cancelled the full retry002 workflow and authorized recovery of its VM-local state. Actions run [53130802148](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53130802148) is completed with conclusion `cancelled`; all ten jobs are cancelled. The jobs were interrupted during the graph-execution step, before the diagnostic/upload steps, so the Actions run has no uploaded artifacts. The cancellation does not itself delete the files already written on each VM.
+
+At cancellation, GitHub `main` contained only two final graph bundles: Amazon and DBLP. The experiment008 append-only partial-results tree contained zero files. Skip those two completed graphs; recover the other graph work from each original VM. Do not assume any unreported local trajectory count.
+
+**Current scope:** only GW, KMeansNM, HS, CHS, PHS32 and PHS96 for the existing 31 paired seeds. Reuse each graph's existing converged EVA rank-100 factor and its checkpoint. Do not call EVA, the full campaign runner, local campaign verification, remote graph verification, or replay. No Stage 2. The scientific identity remains protocol v11, source `e360d8b20aaaec28c767d9013f22ac23660f0e26`, campaign `dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b`, master seed 2026, seeds 0–30, 100-round cap/patience, six methods and 32 CPU workers.
+
+**Storage:** the canonical per-VM data path is `%USERPROFILE%\Hyperplane-Sweep\save\`. Move the existing experiment008 run directory and SNAP input cache out of `%LOCALAPPDATA%\Hyperplane-Sweep\` into this save root, collision-checking before removing any old copy. The Conda environment may remain under LocalAppData; no experimental files may. Keep the EVA factor/checkpoint and rounding resume slots in the save directory across VM shutdowns. The checkout cache path is an ignored junction into the save-root input cache.
+
+**Publication:** commit and push every ten completed trajectories to `main`, plus the final remainder. Use append-only publication and retain original receipt/trajectory bytes. Publication may check frozen identities, SHA-256 and basic NPZ structure; do not independently recompute cuts or replay any solver.
+
+The recovery adapter is `recovery/experiment008/rounding_only.py`, using `recovery/experiment008/append_rounding_results.py`. The only authorized execution workflow is `.github/workflows/resume-snap-100-rounding-only.yml`. It must use the existing non-admin Conda environment, the original ten-VM assignment, 32 Numba workers and one BLAS thread. It must not run CUDA smoke tests, reinstall packages, collect full hardware inventories, build reports, or start Stage 2.
+
+The old full workflows `.github/workflows/snap-100-iterations.yml`, `.github/workflows/resume-snap-100-experiment008.yml`, and `.github/workflows/resume-snap-100-append.yml` are superseded and must not be dispatched. Do not resume experiment007 or start BiqMac as part of this recovery.
+
+**Next:** validate the recovery adapter and append-only publisher in CI; then add/enable the rounding-only workflow. Its first step on every VM must recover and verify the local save directory before starting any rounding method. If a graph has no matching saved manifest, converged factor/checkpoint or matching seed identity, stop that graph—never solve EVA again.
