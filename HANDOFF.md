@@ -271,3 +271,15 @@ The old full workflows `.github/workflows/snap-100-iterations.yml`, `.github/wor
 ### Replacement workflow status
 
 The replacement workflow is committed at `.github/workflows/resume-snap-100-rounding-only.yml` and Actions run [53295856202](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53295856202). Its Windows-hosted validation job passed, including the migration test, append-only transport tests and the no-EVA/no-Stage-2 AST checks. All ten self-hosted VM jobs are currently queued and have not yet been assigned a runner. Therefore the per-VM migration has not yet executed; the source data remains in each VM's old LocalAppData location until that VM accepts its job. Do not claim numerical resumption or file migration until the runner logs confirm those steps.
+
+
+## Rounding-only recovery run 53306737212 — first execution diagnosis
+
+The replacement workflow's Windows validation passed, including the migration, append-only and no-EVA/no-Stage-2 tests. The VM jobs confirmed that migration into `%USERPROFILE%\\Hyperplane-Sweep\\save\\` works; the Conda environment remains in LocalAppData, but experimental data is under the durable save root.
+
+The first run exposed three recovery-adapter issues:
+1. Multiple VMs attempted fast-forward commits to `main` at nearly the same time. VM15 successfully published a batch of 10 trajectories for `rgg_n_2_22`, then a later publication attempt exhausted the old synchronized retry loop. The append publisher was changed to 24 full-jitter exponential-backoff attempts. A ten-client local bare-repository regression test now exercises the same race.
+2. PCAG103A-23's saved graph folder lacks the redundant `factor_reference.json` sidecar even though the EVA factor slots and checkpoint are present. The adapter now treats `eva/checkpoint.json` as authoritative and verifies the actual active factor file's SHA-256 against it.
+3. PCAG103A-02 reported a mismatch between the broad package source fingerprint in its saved graph identity and the frozen campaign fingerprint. The adapter now preserves the original fingerprint instead of rewriting it. It still requires the embedded EVA checkpoint identity to agree with the graph identity, machine, graph hash, rank, protocol and converged state. The rounding source remains pinned to the campaign's frozen source commit. This is provenance-preserving reuse, not a fresh EVA solve.
+
+The old run's completed local trajectories and method checkpoints remain in each VM's durable save directory. Do not restart completed methods. Do not run EVA or Stage 2. Re-dispatch only after the updated adapter and ten-publisher concurrency test pass CI. Existing remote partial commits are immutable and must be reused, not overwritten.
