@@ -12,7 +12,7 @@ $saveRun = Join-Path $save "runs\snap_dimacs10\experiment008"
 $saveInputs = Join-Path $save "inputs\snap_dimacs10"
 
 try {
-    New-Item -ItemType Directory -Force -Path $oldRun,$oldInputs,(Split-Path -Parent $cache) | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $oldRun "worker\\graphs"),$oldInputs,(Split-Path -Parent $cache) | Out-Null
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\state.json") -Value '{"state":"checkpoint"}' -NoNewline
     Set-Content -LiteralPath (Join-Path $oldInputs "download_manifest.json") -Value '{"graphs":{}}' -NoNewline
     New-Item -ItemType Junction -Path $cache -Target $oldInputs | Out-Null
@@ -32,7 +32,7 @@ try {
     }
 
     # A pre-existing identical destination is merged safely.
-    New-Item -ItemType Directory -Force -Path $oldRun | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $oldRun "worker\\graphs") | Out-Null
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\state.json") -Value '{"state":"checkpoint"}' -NoNewline
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\extra.json") -Value '{"extra":true}' -NoNewline
     & $script -Label "02" -RepositoryRoot $repo -UserProfile $profile -LocalAppData $local -SaveRoot $save
