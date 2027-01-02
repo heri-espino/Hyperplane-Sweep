@@ -252,9 +252,11 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
     return identity, metadata, factor, factor_sha
 
 
-def run_graph_rounding(graph, graph_root: Path, record, expected_machine: str, repo: Path):
+def run_graph_rounding(
+    graph, raw_sha: str, graph_root: Path, record, expected_machine: str, repo: Path
+):
     identity, graph_meta, factor, factor_sha = validate_frozen_graph(
-        graph, record_raw_sha(graph, record), graph_root, expected_machine
+        graph, raw_sha, graph_root, expected_machine
     )
     config = RoundingConfig(**identity["rounding"])
     backup = GraphBackup(
@@ -455,13 +457,6 @@ def run_graph_rounding(graph, graph_root: Path, record, expected_machine: str, r
     return final_count
 
 
-def record_raw_sha(graph, record) -> str:
-    # load_graph() returns the raw input checksum; this helper is replaced by
-    # the graph-loading call in main and exists only to keep the graph runner
-    # signature explicit.
-    raise RuntimeError("record_raw_sha must be supplied by main")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--label", required=True)
@@ -481,9 +476,6 @@ def main() -> int:
         raise RuntimeError("The numerical checkout is not the frozen experiment008 source.")
     if os.environ.get("HYPERPLANE_SWEEP_SOURCE_SHA") != SOURCE:
         raise RuntimeError("The declared numerical source SHA differs from experiment008.")
-    if source_fingerprint() == "":
-        raise RuntimeError("Could not calculate the numerical source fingerprint.")
-
     set_num_threads(32)
     save_root = args.save_root.resolve()
     if str(save_root).casefold().startswith(str(Path(os.environ["LOCALAPPDATA"]).resolve()).casefold()):
@@ -530,7 +522,7 @@ def main() -> int:
             graph_root = local_run_dir / graph_items[0]["directory"]
             graph, raw_sha = load_graph(record)
             result = run_graph_rounding(
-                graph, graph_root, record, machine, ROOT, raw_sha
+                graph, raw_sha, graph_root, record, machine, ROOT
             )
             results.append({
                 "graph": record.name,
