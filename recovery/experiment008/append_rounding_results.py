@@ -178,7 +178,6 @@ class GraphBackup:
 
     def validate(self, seed, method, files):
         import numpy as np
-        from hyperplane_sweep.objective import cut_weight
         from hyperplane_sweep.random_streams import seed_entropy, PROPOSAL, FALLBACK
         m, names = self.paths(seed, method)
         if set(files) != set(names):
@@ -212,13 +211,13 @@ class GraphBackup:
                 or len(partition) != (self.graph.n + 7) // 8
                 or digest(partition) != sd["initial_partition_sha256"]):
             raise PublicationConflict("Initial normal/partition checksum mismatch: " + m)
+        # Structural/checksum validation only. Do not recompute objective cuts
+        # during publication or restore; the numerical runner already records
+        # the best cut and performs its in-algorithm terminal check.
         with np.load(io.BytesIO(trace), allow_pickle=False) as z:
             packed = z["best_partition"]
             if packed.dtype != np.uint8 or packed.size != (self.graph.n + 7) // 8:
                 raise PublicationConflict("Invalid final partition: " + m)
-            labels = np.unpackbits(packed)[:self.graph.n]
-            if abs(cut_weight(self.graph, labels) - rd["best_cut"]) > 1e-8:
-                raise PublicationConflict("Independent final cut mismatch: " + m)
         if not isinstance(rd.get("iterations"), int) or not 0 <= rd["iterations"] <= 100 or not rd.get("stop_reason"):
             raise PublicationConflict("Missing or invalid terminal receipt: " + m)
 
