@@ -129,3 +129,32 @@ new source commit to resume experiment008 because the source fingerprint is
 part of the campaign identity. Use that repair for future campaigns after
 review/integration. Retry002 was queued at dispatch; check runner pickup and
 the shim self-test before interpreting any job as active numerical work.
+
+
+## Append-only publication for the next execution
+
+Use [Resume SNAP experiment008 — append-only publication](https://github.com/heri-espino/Hyperplane-Sweep/actions/workflows/resume-snap-100-append.yml)
+via Run workflow on main. The existing retry002 execution remains untouched.
+Push-triggered runs validate the adapter only; a manual dispatch validates
+on Linux and Windows before launching the ten original self-hosted workers.
+
+The new adapter appends only newly completed raw seed-method trajectories
+to [partial results](../../../results/snap_dimacs10/experiment008/partial/),
+one tree per graph with the same seed/method hierarchy as the final bundle.
+The Git commit frequency is ten trajectories, not a directory structure.
+A fully fresh graph has 18 groups of 10 plus a final 6. Previously completed
+local receipts are rescued immediately at the next start; remote receipts
+are restored after confirming the exact EVA factor SHA-256. Every trajectory
+has an immutable backup.json with file hashes, binding hash and adapter
+provenance. Original receipt.json and trajectory.npz bytes are retained,
+including directions, iterations, CPU/wall timing and best partition.
+The original numerical runner validates restored methods before skipping
+them. Final verified results still live in graphs/ and require the complete
+186-run cohort plus the original verification/replay.
+
+No numerical parameters or source/campaign identities are changed.
+The backup adapter does not upload EVA arrays or in-progress checkpoints.
+If VM disks are erased, exact factor recomputation may be necessary.
+A different factor or graph identity is rejected. Do not use partial results
+as final inferential coverage. Validation and publication wall time is
+recorded separately from per-method algorithm clocks.
