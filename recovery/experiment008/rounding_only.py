@@ -347,7 +347,7 @@ def run_graph_rounding(
                 ),
             }
             checkpoint_identity = {
-                "graph_sha256": graph.digest(),
+                "graph_sha256": canonical_sha,
                 "factor_sha256": factor_sha,
                 "seed_id": seed_id,
                 "method": method,
@@ -404,7 +404,7 @@ def run_graph_rounding(
                 "factor_sha256": factor_sha,
                 "trajectory_sha256": sha256(trajectory_path),
                 "seed_id": int(seed_id),
-                "graph_sha256": graph.digest(),
+                "graph_sha256": canonical_sha,
                 "source_sha256": identity["source_sha256"],
                 "protocol_sha256": identity["protocol_sha256"],
                 "reference_cut": reference_cut,
