@@ -74,5 +74,104 @@ class AppendTests(unittest.TestCase):
         self.assertEqual(batch_sizes(186), [10] * 18 + [6])
         self.assertEqual(batch_sizes(0), [])
 
+    def test_restore_graph_after_local_disk_loss_and_reject_factor_mismatch(self):
+        import io
+        import numpy as np
+        from unittest.mock import patch
+        from hyperplane_sweep import Graph
+        from hyperplane_sweep.random_streams import seed_entropy, PROPOSAL, FALLBACK
+        from append_rounding_results import GraphBackup, SOURCE, CAMPAIGN, PREFIX, digest, json_bytes
+
+        graph = Graph.from_edges(2, np.array([0]), np.array([1]), np.array([1.0]))
+        identity = {
+            "benchmark": "snap_dimacs10", "seed_ids": list(range(31)), "master_seed": 2026,
+            "eva": {"rank": 100}, "rounding": {"max_rounds": 100, "iteration_patience": 100},
+            "graph_sha256": graph.digest(), "dataset_id": 2, "graph_id": 1,
+            "graph_name": "adaptive", "source_sha256": "source", "protocol_sha256": "protocol",
+        }
+        campaign_path = self.repo / PREFIX / "campaign.json"
+        campaign_path.parent.mkdir(parents=True)
+        campaign_path.write_bytes(json_bytes({
+            "campaign_identity_sha256": CAMPAIGN, "source_commit_sha": SOURCE,
+            "source_fingerprint_sha256": "source", "protocol_sha256": "protocol",
+        }))
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-m", "campaign")
+        git(self.repo, "push", "origin", "main")
+
+        def initialize(root, factor=b"same factor bytes"):
+            (root / "eva").mkdir(parents=True)
+            (root / "identity.json").write_bytes(json_bytes(identity))
+            (root / "eva/factor-0.npy").write_bytes(factor)
+            (root / "eva/checkpoint.json").write_bytes(json_bytes({
+                "slot": 0, "sha256": digest(factor), "state": {"stop_reason": "converged"},
+            }))
+            return digest(factor)
+
+        root = self.repo.parent / "worker-original"
+        factor_hash = initialize(root)
+        labels = np.packbits(np.array([0, 1], dtype=np.uint8))
+        normal = np.ones(100, dtype=np.float64) / 10
+        b = io.BytesIO()
+        np.save(b, normal, allow_pickle=False)
+        normal_bytes = b.getvalue()
+        expected = {}
+        for seed in range(2):
+            s = root / f"seed-{seed:03d}"
+            s.mkdir()
+            paired = {
+                "seed_identity": {"seed_id": seed, "master_seed": 2026, "graph_id": 1, "dataset_id": 2},
+                "initial_normal_sha256": digest(normal.astype("<f8").tobytes()),
+                "initial_partition_sha256": digest(labels.tobytes()), "initial_cut": 1.0,
+            }
+            (s / "seed.json").write_bytes(json_bytes({"seed_id": seed, **paired}))
+            (s / "initial_normal.npy").write_bytes(normal_bytes)
+            (s / "initial_partition.bin").write_bytes(labels.tobytes())
+            for method in ("gw", "kmeans_nm", "hs", "chs", "phs32", "phs96")[:6 if seed == 0 else 5]:
+                d = s / method
+                d.mkdir()
+                b = io.BytesIO()
+                np.savez_compressed(b, best_partition=labels, best=np.array([1.0]))
+                trajectory = b.getvalue()
+                receipt = json_bytes({
+                    **paired, "seed_id": seed, "method": method, "graph_sha256": graph.digest(),
+                    "factor_sha256": factor_hash, "source_sha256": "source", "protocol_sha256": "protocol",
+                    "trajectory_sha256": digest(trajectory), "best_cut": 1.0,
+                    "iterations": 100, "stop_reason": "iteration_limit",
+                    "method_rng_identity": {
+                        "method": method,
+                        "proposal_entropy": seed_entropy(2026, 2, 1, 0, seed, PROPOSAL, method),
+                        "fallback_entropy": seed_entropy(2026, 2, 1, 0, seed, FALLBACK, method),
+                    },
+                })
+                (d / "trajectory.npz").write_bytes(trajectory)
+                (d / "receipt.json").write_bytes(receipt)
+                expected[d.relative_to(root).as_posix() + "/receipt.json"] = receipt
+        events = []
+        def emit(event, **payload):
+            events.append(payload)
+        def local_store(repo, prefix):
+            return AppendOnlyGit(repo, prefix, allow_local=True)
+        with patch("append_rounding_results.AppendOnlyGit", side_effect=local_store):
+            initial = GraphBackup(graph, root, self.repo, 1, "adaptive", emit)
+            initial.begin()
+            self.assertEqual([e["trajectories"] for e in events], [10, 1])
+            self.assertEqual(len(initial.seen), 11)
+            before, tree = self.store.snapshot()
+            self.assertEqual(sum(p.endswith("/backup.json") for p in tree), 11)
+            fresh = self.repo.parent / "worker-after-reset"
+            initialize(fresh)
+            recovered = GraphBackup(graph, fresh, self.repo, 1, "adaptive", emit)
+            recovered.begin()
+            self.assertEqual(len(recovered.seen), 11)
+            for path, data in expected.items():
+                self.assertEqual((fresh / path).read_bytes(), data)
+            self.assertEqual(self.store.snapshot()[0], before)
+            wrong = self.repo.parent / "worker-wrong-factor"
+            initialize(wrong, b"different factor")
+            with self.assertRaises(PublicationConflict):
+                GraphBackup(graph, wrong, self.repo, 1, "adaptive", emit).begin()
+            self.assertFalse((wrong / "seed-000").exists())
+
 if __name__ == "__main__":
     unittest.main()
