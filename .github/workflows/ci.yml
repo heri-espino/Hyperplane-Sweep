@@ -1,5 +1,12 @@
 name: CPU development validation
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths-ignore:
+      - 'results/**'
+  pull_request:
+    paths-ignore:
+      - 'results/**'
+  workflow_dispatch:
 jobs:
   tests:
     runs-on: ubuntu-latest
