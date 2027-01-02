@@ -202,3 +202,48 @@ Monitor run 53130802148, confirm the shim self-test passes on every worker
 before graph execution, and preserve all per-VM diagnostics. The experiment
 remains incomplete until all 15 remote graph bundles pass independent
 verification.
+
+
+## Experiment008 next execution: append-only recovery
+
+Owner requested an append-only result tree with publication after ten
+completed seed-method trajectories rather than waiting for all 186. The
+new workflow is `.github/workflows/resume-snap-100-append.yml`. Dispatch it
+manually on main after the current retry002 run 53130802148 terminates.
+Do not rerun the historical workflow expecting new behavior. A push only
+runs Linux/Windows validation jobs; manual dispatch requires those jobs
+to pass before the ten original VM assignments start. The workflow shares
+retry002's concurrency group and does not cancel the active run.
+
+Numerical source and protocol remain frozen (e360d8b20aaaec28c767d9013f22ac23660f0e26,
+v11, campaign identity dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b).
+The existing mmap release adapter remains in use. The new operational
+adapter and tests live under recovery/experiment008/. Git plumbing stages
+only new blobs through an isolated temporary index, so the frozen numerical
+checkout is unchanged. Every graph has one partial tree under
+results/snap_dimacs10/experiment008/partial/gNNN-name/. Original seed files,
+raw trajectory.npz and receipt.json are immutable; per-method backup.json
+binds checksums and adapter provenance to binding.json. There are 18 groups
+of ten and a final group of six for a new 186-run graph; on resume, any
+prior completed but unpublished local receipts are flushed immediately.
+Existing remote paths with different bytes fail closed; concurrent pushes
+retry from the latest main without force-pushing.
+
+After EVA converges, the adapter checks its factor SHA-256, campaign/graph/
+source/protocol/seed identities, raw payload checksums and independently
+recomputes each final cut. Remote partial receipts are restored before
+the original runner enters its seed loop. The original runner retains its
+identity and score validation and skips restored completed methods. Timing
+for backup validation and publication is logged separately in
+partial_publication_finished events; original algorithm receipt timings
+are untouched, while total active graph elapsed time includes recovery I/O.
+Final graph bundle and independent EVA/rounding replay requirements remain
+unchanged. No COMPLETED.json is created in partial trees.
+
+Limitations: no EVA factor or in-flight rounding checkpoint is uploaded.
+A wiped disk may require exact factor recomputation; factor or machine
+identity differences block restoration, rather than mixing trajectories.
+No partial results are guaranteed durable before their remote commit.
+An abrupt shutdown cannot flush the final remainder. A manual run may
+start only after the new workflow's regression validation passes; physical
+VM integration remains unverified at implementation time.
