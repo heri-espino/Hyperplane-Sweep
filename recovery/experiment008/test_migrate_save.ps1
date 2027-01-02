@@ -42,7 +42,7 @@ try {
     }
 
     # A conflicting destination must fail closed and preserve the source.
-    New-Item -ItemType Directory -Force -Path $oldRun | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $oldRun "worker\\graphs") | Out-Null
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\conflict.json") -Value "source" -NoNewline
     Set-Content -LiteralPath (Join-Path $saveRun "worker\graphs\conflict.json") -Value "destination" -NoNewline
     $failed = $false
