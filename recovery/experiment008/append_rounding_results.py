@@ -1,8 +1,9 @@
-"""Append-only raw trajectory recovery for the frozen SNAP experiment008.
+"""Append-only raw trajectory transport for the frozen SNAP experiment008.
 
 Operational adapter, deliberately outside the numerical source tree. The
-partial tree is not a verified graph bundle. Git commits are atomic; existing
-paths are immutable. The original campaign performs final verification.
+owner-directed continuation publishes raw completed trajectories in immutable
+batches of ten. It performs identity and byte-checksum checks only; it does not
+re-solve EVA, replay methods, or run a second verification stage.
 """
 from __future__ import annotations
 
