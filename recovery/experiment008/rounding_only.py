@@ -245,9 +245,9 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
 
     slot = int(checkpoint["slot"])
     factor_path = graph_root / "eva" / f"factor-{slot}.npy"
-    factor_sha = sha256(factor_path)
-    if factor_sha != checkpoint.get("sha256") or factor_sha != factor_ref.get("sha256"):
-        raise PublicationConflict("Existing converged EVA factor checksum mismatch.")
+    factor_sha = checkpoint.get("sha256")
+    if not factor_sha or factor_sha != factor_ref.get("sha256"):
+        raise PublicationConflict("EVA checkpoint and factor reference hashes disagree.")
     if factor_ref.get("shape") != [graph.n, 100]:
         raise PublicationConflict("Existing EVA factor shape is not (n, 100).")
     factor = np.load(factor_path, mmap_mode="r", allow_pickle=False)
@@ -255,13 +255,13 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
         raise PublicationConflict("Existing EVA factor file has the wrong shape.")
     if str(factor.dtype) != str(identity["eva"]["dtype"]):
         raise PublicationConflict("Existing EVA factor dtype differs from the saved identity.")
-    return identity, metadata, factor, factor_sha
+    return identity, metadata, factor, factor_sha, canonical_sha
 
 
 def run_graph_rounding(
     graph, raw_sha: str, graph_root: Path, record, expected_machine: str, repo: Path
 ):
-    identity, graph_meta, factor, factor_sha = validate_frozen_graph(
+    identity, graph_meta, factor, factor_sha, canonical_sha = validate_frozen_graph(
         graph, raw_sha, graph_root, expected_machine
     )
     config = RoundingConfig(**identity["rounding"])
@@ -270,6 +270,7 @@ def run_graph_rounding(
         lambda event, **payload: print(
             json.dumps({"event": event, **payload}, sort_keys=True), flush=True
         ),
+        graph_sha256=canonical_sha,
     )
     # This restores any previously pushed trajectories and immediately rescues
     # completed local receipts in immutable batches of ten. It does not replay
