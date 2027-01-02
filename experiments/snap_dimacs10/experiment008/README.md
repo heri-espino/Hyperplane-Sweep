@@ -176,3 +176,12 @@ The only authorized continuation is `.github/workflows/resume-snap-100-rounding-
 ### Replacement workflow status
 
 The rounding-only workflow `.github/workflows/resume-snap-100-rounding-only.yml` is committed. Actions run [53295856202](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53295856202) passed its Windows-hosted validation job, including the durable-save migration test and the no-EVA/no-Stage-2 checks. Its ten VM jobs are queued but have not yet been assigned runners. The save-directory migration and numerical resumption are therefore pending VM pickup; the cancelled run's local files have not yet been moved.
+
+
+## Owner-directed rounding-only continuation (supersedes full verification)
+
+The owner explicitly directed that experiment008 use the already-converged EVA factors and run only the six rounding methods for seeds 0–30. EVA must not be solved again; Stage 2, independent EVA/rounding replay, per-trajectory cut recomputation and dashboard/report generation are excluded from this continuation. Preserve experiment007 as the separate 1,000-iteration reference.
+
+The replacement workflow is `.github/workflows/resume-snap-100-rounding-only.yml`. Its durable per-VM root is `%USERPROFILE%\\Hyperplane-Sweep\\save\\`; only the Conda software environment may remain under LocalAppData. It publishes immutable trajectory/receipt bytes every ten completed trajectories and flushes the final remainder.
+
+First execution run [53306737212](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53306737212) passed Windows validation and confirmed durable-save migration. It also revealed concurrent push contention, a missing redundant factor-reference sidecar on PCAG103A-23, and a broad source-fingerprint mismatch on PCAG103A-02. The recovery adapters now use jittered append retries and the checkpoint's own active-slot SHA-256; source provenance is retained rather than rewritten. Continue only from saved local checkpoints and remote partial blobs. No new EVA solve is authorized.
