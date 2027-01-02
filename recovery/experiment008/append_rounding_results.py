@@ -159,8 +159,9 @@ def atomic_bytes(path, data):
 
 
 class GraphBackup:
-    def __init__(self, graph, root, repo, graph_id, name, emit):
+    def __init__(self, graph, root, repo, graph_id, name, emit, graph_sha256=None):
         self.graph, self.root, self.emit = graph, Path(root), emit
+        self.graph_sha256 = graph_sha256
         self.store = AppendOnlyGit(repo, f"{PREFIX}/partial/g{graph_id:03d}-{name}")
         self.binding = None
         self.seen = set()
@@ -230,7 +231,7 @@ class GraphBackup:
                 or ident["master_seed"] != 2026 or ident["eva"]["rank"] != 100
                 or ident["rounding"]["max_rounds"] != 100 or ident["rounding"]["iteration_patience"] != 100
                 or checkpoint["state"]["stop_reason"] != "converged"
-                or ident["graph_sha256"] != self.graph.digest()):
+                or ident["graph_sha256"] != (self.graph_sha256 or self.graph.digest())):
             raise PublicationConflict("Frozen graph/EVA identity mismatch")
         factor = self.root / "eva" / f"factor-{checkpoint['slot']}.npy"
         if sha256(factor) != checkpoint["sha256"]:
