@@ -171,3 +171,8 @@ The owner has superseded the previous full-pipeline recovery instructions. Conti
 Move experiment data from LocalAppData into the per-VM durable directory `%USERPROFILE%\Hyperplane-Sweep\save\`. The canonical run path is `save/runs/snap_dimacs10/experiment008/`; the input cache is `save/inputs/snap_dimacs10/`. Conda itself may remain in LocalAppData. Keep EVA factors/checkpoints and incomplete rounding checkpoints in the save directory across shutdowns.
 
 The only authorized continuation is `.github/workflows/resume-snap-100-rounding-only.yml` with `recovery/experiment008/rounding_only.py`. Publish append-only completed trajectories to `results/snap_dimacs10/experiment008/partial/` every ten trajectories and flush the final remainder. Keep source/factor/seed identity and SHA-256 checks; do not recompute cuts or replay solvers. If the saved factor or graph/seed identity is missing or inconsistent, stop rather than starting EVA again.
+
+
+### Replacement workflow status
+
+The rounding-only workflow `.github/workflows/resume-snap-100-rounding-only.yml` is committed. Actions run [53295856202](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53295856202) passed its Windows-hosted validation job, including the durable-save migration test and the no-EVA/no-Stage-2 checks. Its ten VM jobs are queued but have not yet been assigned runners. The save-directory migration and numerical resumption are therefore pending VM pickup; the cancelled run's local files have not yet been moved.
