@@ -1,0 +1,229 @@
+name: SNAP experiment008 — rounding only, durable VM save
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/resume-snap-100-rounding-only.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snap-100-iteration-experiment008-rounding-only
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate rounding-only recovery adapters
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: e360d8b20aaaec28c767d9013f22ac23660f0e26
+          path: frozen
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the frozen package for adapter tests
+        shell: powershell
+        run: python -m pip install -e "./frozen[test]"
+
+      - name: Test append-only transport and rounding-only invariants
+        shell: powershell
+        env:
+          PYTHONPATH: ${{ github.workspace }}\frozen\src
+          NUMBA_NUM_THREADS: '2'
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          python control/recovery/experiment008/test_append_rounding_results.py
+          if ($LASTEXITCODE -ne 0) { throw "Append-only transport tests failed." }
+          python control/recovery/experiment008/test_rounding_only.py
+          if ($LASTEXITCODE -ne 0) { throw "Rounding-only invariant tests failed." }
+          python -m compileall -q control/recovery/experiment008
+          if ($LASTEXITCODE -ne 0) { throw "Recovery adapter syntax check failed." }
+
+      - name: Test safe per-VM save migration
+        shell: powershell
+        run: |
+          & control/recovery/experiment008/test_migrate_save.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Save migration tests failed." }
+
+  snap:
+    name: Rounding-only SNAP on PCAG103A-${{ matrix.label }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - { label: '02', worker_index: 0 }
+          - { label: '03', worker_index: 1 }
+          - { label: '08', worker_index: 2 }
+          - { label: '15', worker_index: 3 }
+          - { label: '18', worker_index: 4 }
+          - { label: '19', worker_index: 5 }
+          - { label: '20', worker_index: 6 }
+          - { label: '21', worker_index: 7 }
+          - { label: '22', worker_index: 8 }
+          - { label: '23', worker_index: 9 }
+    runs-on: [self-hosted, Windows, X64, "${{ matrix.label }}"]
+    timeout-minutes: 4320
+    env:
+      TARGET_LABEL: ${{ matrix.label }}
+      WORKER_INDEX: ${{ matrix.worker_index }}
+      WORKER_COUNT: '10'
+      NUMBA_NUM_THREADS: '32'
+      OPENBLAS_NUM_THREADS: '1'
+      CONDA_DLL_SEARCH_MODIFICATION_ENABLE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: ${{ github.workspace }}\src
+      HYPERPLANE_SWEEP_SOURCE_SHA: e360d8b20aaaec28c767d9013f22ac23660f0e26
+
+    steps:
+      - name: Confirm physical VM and expose existing Conda-managed Git
+        shell: powershell
+        run: |
+          if ($env:COMPUTERNAME -ine "PCAG103A-$env:TARGET_LABEL" -or
+              $env:RUNNER_NAME -ine "pcag103a-$env:TARGET_LABEL--hyperplane-sweep") {
+            throw "Unexpected runner identity."
+          }
+          $prefix = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep"
+          if (-not (Test-Path -LiteralPath (Join-Path $prefix "conda-meta"))) {
+            throw "The existing non-admin Conda environment is missing. Do not install a new environment."
+          }
+          $candidates = @("Library\bin","Library\mingw-w64\bin","Library\usr\bin","Scripts") |
+            ForEach-Object { Join-Path $prefix $_ }
+          $gitDir = @($candidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ "git.exe") }) |
+            Select-Object -First 1
+          if (-not $gitDir) { throw "Conda-managed Git is missing." }
+          $paths = @($gitDir) + @($candidates | Where-Object { $_ -ne $gitDir -and (Test-Path -LiteralPath $_) })
+          $env:PATH = ($paths -join ";") + ";" + $env:PATH
+          $version = & (Join-Path $gitDir "git.exe") --version
+          if ($LASTEXITCODE -ne 0 -or -not ($version -match '^git version ')) {
+            throw "Conda-managed Git failed."
+          }
+          [array]::Reverse($paths)
+          $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          foreach ($directory in $paths) {
+            [System.IO.File]::AppendAllText($env:GITHUB_PATH, "$directory$([Environment]::NewLine)", $utf8)
+          }
+          Write-Host $version
+
+      - uses: actions/checkout@v4
+        with:
+          ref: e360d8b20aaaec28c767d9013f22ac23660f0e26
+          fetch-depth: 0
+          clean: false
+
+      - name: Require the frozen numerical checkout
+        shell: powershell
+        run: |
+          $inside = git rev-parse --is-inside-work-tree
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $inside -ne "true" -or
+              $sha -ne $env:HYPERPLANE_SWEEP_SOURCE_SHA) {
+            throw "The numerical checkout is not at the frozen experiment008 source."
+          }
+
+      - name: Locate the existing user-owned Conda environment
+        shell: powershell
+        run: |
+          $condaBat = (& cmd.exe /d /v:on /c 'call scripts\find-conda.bat && echo !HYPERPLANE_SWEEP_CONDA_BAT!') |
+            Select-Object -Last 1
+          $condaBat = "$condaBat".Trim()
+          if (-not $condaBat -or -not (Test-Path -LiteralPath $condaBat)) {
+            throw "The existing runner-user Conda installation is not visible. No admin or install attempt will be made."
+          }
+          $envListOutput = & $condaBat env list --json
+          if ($LASTEXITCODE -ne 0) { throw "Could not query the existing Conda environments." }
+          $envList = [string]::Join([Environment]::NewLine, $envListOutput) | ConvertFrom-Json
+          $matches = @($envList.envs | Where-Object {
+            (Split-Path $_ -Leaf) -ieq "hyperplane-sweep"
+          })
+          if ($matches.Count -ne 1) { throw "Expected exactly one existing hyperplane-sweep Conda environment." }
+          $envPrefix = $matches[0]
+          $expectedPrefix = Join-Path $env:LOCALAPPDATA "Hyperplane-Sweep\envs\hyperplane-sweep"
+          if ($envPrefix -ine $expectedPrefix) { throw "Conda environment path differs from the provisioned user environment." }
+          $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_BAT=$condaBat$([Environment]::NewLine)", $utf8)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_CONDA_PREFIX=$envPrefix$([Environment]::NewLine)", $utf8)
+          Write-Host "Using existing Conda environment: $envPrefix"
+
+      - name: Recover VM data into the durable save directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $saveRoot = Join-Path $env:USERPROFILE "Hyperplane-Sweep\save"
+          $ops = Join-Path $saveRoot "ops\experiment008"
+          New-Item -ItemType Directory -Force -Path $ops | Out-Null
+          git fetch origin main --no-tags
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the dispatch commit containing the recovery adapters." }
+
+          $migrationScript = Join-Path $ops "migrate_save.ps1"
+          $appendAdapter = Join-Path $ops "append_rounding_results.py"
+          $roundingAdapter = Join-Path $ops "rounding_only.py"
+          $extract = @'
+          import pathlib
+          import subprocess
+          import sys
+          args = sys.argv[1:]
+          for i in range(0, len(args), 2):
+              ref, destination = args[i], pathlib.Path(args[i + 1])
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(subprocess.check_output(["git", "show", ref]))
+          '@
+          $dispatch = $env:GITHUB_SHA
+          $ref1 = "{0}:recovery/experiment008/migrate_save.ps1" -f $dispatch
+          $ref2 = "{0}:recovery/experiment008/append_rounding_results.py" -f $dispatch
+          $ref3 = "{0}:recovery/experiment008/rounding_only.py" -f $dispatch
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $extract $ref1 $migrationScript $ref2 $appendAdapter $ref3 $roundingAdapter
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract the exact recovery adapters from the dispatch commit." }
+
+          & $migrationScript -Label $env:TARGET_LABEL -RepositoryRoot $env:GITHUB_WORKSPACE -SaveRoot $saveRoot
+          $saveRunRoot = Join-Path $saveRoot "runs"
+          $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_SAVE_ROOT=$saveRoot$([Environment]::NewLine)", $utf8)
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_LOCAL_ROOT=$saveRunRoot$([Environment]::NewLine)", $utf8)
+          Write-Host "Experiment files now live under: $saveRoot"
+
+      - name: Check existing Conda runtime and CPU allocation only
+        shell: powershell
+        run: |
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import sys,numpy,scipy,numba,threadpoolctl; print('python=' + sys.executable); print('numpy=' + numpy.__version__); print('scipy=' + scipy.__version__); print('numba=' + numba.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "The existing Conda runtime cannot import the required rounding dependencies." }
+          $affinity = & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c "import psutil; print(len(psutil.Process().cpu_affinity()))"
+          if ($LASTEXITCODE -ne 0 -or [int]$affinity -lt 32) {
+            throw "The original protocol requires at least 32 logical CPUs; refusing to reduce the worker count."
+          }
+          Write-Host "Verified CPU affinity: $affinity"
+
+      - name: Configure append-only Git publication
+        shell: powershell
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local core.autocrlf false
+          $status = git status --porcelain
+          if ($LASTEXITCODE -ne 0 -or $status) { throw "Frozen numerical checkout is not clean: $status" }
+
+      - name: Resume only the six rounding methods from saved EVA factors
+        shell: powershell
+        run: |
+          $adapter = Join-Path $env:HYPERPLANE_SWEEP_SAVE_ROOT "ops\experiment008\rounding_only.py"
+          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python $adapter --label $env:TARGET_LABEL --worker-index $env:WORKER_INDEX --worker-count $env:WORKER_COUNT --save-root $env:HYPERPLANE_SWEEP_LOCAL_ROOT
+          if ($LASTEXITCODE -ne 0) {
+            throw "Rounding-only continuation failed. Saved factors, checkpoints and trajectories remain in the VM save directory."
+          }
