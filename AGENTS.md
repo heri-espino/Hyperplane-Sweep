@@ -61,3 +61,35 @@ The artifact store is for future campaigns. Do not modify frozen experiment007
 or experiment008 workflows, their pinned source commits, or running jobs as
 part of this feature. Legacy factors require an explicit, separately audited
 migration; they are not automatically imported.
+
+
+## Experiment008 append-only trajectory recovery (owner-approved)
+
+For the next execution of experiment008, use the manual-only
+`.github/workflows/resume-snap-100-append.yml` on main, NOT the historical
+retry002 rerun button. Its push trigger runs only hosted validation; the ten
+VM jobs require workflow_dispatch and passing Linux/Windows tests. The
+current retry002 run is not cancelled or modified. The recovery dispatch
+shares retry002's workflow concurrency group.
+
+Keep frozen source e360d8b20aaaec28c767d9013f22ac23660f0e26 and campaign
+dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b.
+The operational adapter `recovery/experiment008/append_rounding_results.py`
+runs outside the pinned checkout. It appends new raw seed-method files to
+`results/snap_dimacs10/experiment008/partial/gNNN-name/seed-NNN/method/`
+in atomic groups of ten, plus a final remainder and immediate rescue of
+existing local receipts. Do not create batch folders or change existing
+receipt/trajectory bytes. Retain SHA-256, seed artifacts, graph/factor/source
+identity and adapter provenance. Use a temporary Git index and non-force
+fast-forward pushes; conflicting paths must fail closed.
+
+Partial results are backup evidence, not verified final graph bundles.
+After a matching converged EVA factor is available, restore original raw
+receipts and trajectories, verify checksums/identity and independent cuts,
+and let the unchanged numerical runner validate and skip them. A different
+factor or graph identity must not reuse them. SNAP factor arrays remain
+local; disk reset can require exact EVA recomputation, and a different
+machine identity requires explicit migration. Final graph publication and
+full independent replay are unchanged. Never silently relax these checks
+or count partial records as final coverage. The adapter records its hash and
+dispatch commit in durable per-trajectory backup manifests.
