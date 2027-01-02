@@ -158,3 +158,16 @@ If VM disks are erased, exact factor recomputation may be necessary.
 A different factor or graph identity is rejected. Do not use partial results
 as final inferential coverage. Validation and publication wall time is
 recorded separately from per-method algorithm clocks.
+
+
+## Owner-directed recovery after retry002 cancellation (2027-01-02)
+
+The full retry002 workflow [53130802148](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53130802148) was cancelled. All ten jobs were cancelled during graph execution; the diagnostic and artifact-upload steps did not run, and no Actions artifacts were produced. The already-written files are expected to remain on their original VMs and must be recovered there before resuming.
+
+Only Amazon and DBLP have final graph bundles on `main`; no append-only partial trajectories had been published at the time of cancellation. These two complete graphs must be skipped. Local progress on all other assigned graphs must be inventoried from the original VMs rather than inferred from the cancelled workflow logs.
+
+The owner has superseded the previous full-pipeline recovery instructions. Continue only the six rounding methods (GW, KMeansNM, HS, CHS, PHS32, PHS96) for seeds 0–30 using the already-converged experiment008 EVA rank-100 factors. Do not solve/recompute EVA. Do not run Stage 2, `verify_campaign`, `verify_published_graph`, independent EVA/rounding replay, dashboard generation, or per-trajectory cut recomputation during publication. Preserve the frozen v11 numerical settings and identities.
+
+Move experiment data from LocalAppData into the per-VM durable directory `%USERPROFILE%\Hyperplane-Sweep\save\`. The canonical run path is `save/runs/snap_dimacs10/experiment008/`; the input cache is `save/inputs/snap_dimacs10/`. Conda itself may remain in LocalAppData. Keep EVA factors/checkpoints and incomplete rounding checkpoints in the save directory across shutdowns.
+
+The only authorized continuation is `.github/workflows/resume-snap-100-rounding-only.yml` with `recovery/experiment008/rounding_only.py`. Publish append-only completed trajectories to `results/snap_dimacs10/experiment008/partial/` every ten trajectories and flush the final remainder. Keep source/factor/seed identity and SHA-256 checks; do not recompute cuts or replay solvers. If the saved factor or graph/seed identity is missing or inconsistent, stop rather than starting EVA again.
