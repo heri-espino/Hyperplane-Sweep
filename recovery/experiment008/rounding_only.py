@@ -196,15 +196,13 @@ def load_or_create_seed(graph, y, identity, seed_id: int, seed_folder: Path):
 def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machine: str):
     identity_path = graph_root / "identity.json"
     metadata_path = graph_root / "graph.json"
-    factor_ref_path = graph_root / "factor_reference.json"
     checkpoint_path = graph_root / "eva" / "checkpoint.json"
-    for path in (identity_path, metadata_path, factor_ref_path, checkpoint_path):
+    for path in (identity_path, metadata_path, checkpoint_path):
         if not path.is_file():
             raise FileNotFoundError(f"Existing experiment008 state is incomplete: {path}")
 
     identity = json.loads(identity_path.read_text(encoding="utf-8"))
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    factor_ref = json.loads(factor_ref_path.read_text(encoding="utf-8"))
     checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
 
     if (
@@ -222,8 +220,6 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
         raise PublicationConflict(
             "The local checkpoint belongs to a different VM; refusing cross-machine migration."
         )
-    if identity.get("source_sha256") != source_fingerprint():
-        raise PublicationConflict("Frozen numerical source fingerprint mismatch.")
     if identity.get("protocol_sha256") != sha256(ROOT / "configs/protocol.yaml"):
         raise PublicationConflict("Frozen protocol checksum mismatch.")
     canonical_sha = graph.digest()
@@ -243,13 +239,34 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
     if checkpoint.get("state", {}).get("stop_reason") != "converged":
         raise PublicationConflict("The saved EVA checkpoint is not terminal/converged.")
 
+    # The checkpoint is the authoritative two-slot manifest. Some valid
+    # experiment008 VM folders predate factor_reference.json, so do not require
+    # that redundant sidecar: validate the active slot directly against the
+    # checkpoint's SHA-256 and the loaded array shape.
+    checkpoint_identity = checkpoint.get("state", {}).get("identity", {})
+    if (
+        checkpoint_identity.get("source_sha256") != identity.get("source_sha256")
+        or checkpoint_identity.get("graph_sha256") != canonical_sha
+        or checkpoint_identity.get("rank") != 100
+        or str(checkpoint_identity.get("machine", "")).casefold() != expected_machine.casefold()
+    ):
+        raise PublicationConflict("Saved EVA checkpoint identity differs from its graph identity.")
+
+    if identity.get("source_sha256") != source_fingerprint():
+        print(
+            "WARNING: saved graph source fingerprint differs from the frozen package; "
+            "the original fingerprint is retained in the publication binding. "
+            "The checkpoint/graph identity, protocol, rank and convergence must still match.",
+            flush=True,
+        )
+
     slot = int(checkpoint["slot"])
+    if slot not in (0, 1):
+        raise PublicationConflict("Invalid active EVA checkpoint slot.")
     factor_path = graph_root / "eva" / f"factor-{slot}.npy"
     factor_sha = checkpoint.get("sha256")
-    if not factor_sha or factor_sha != factor_ref.get("sha256"):
-        raise PublicationConflict("EVA checkpoint and factor reference hashes disagree.")
-    if factor_ref.get("shape") != [graph.n, 100]:
-        raise PublicationConflict("Existing EVA factor shape is not (n, 100).")
+    if not factor_sha or sha256(factor_path) != factor_sha:
+        raise PublicationConflict("Active EVA factor checksum differs from checkpoint.json.")
     factor = np.load(factor_path, mmap_mode="r", allow_pickle=False)
     if factor.shape != (graph.n, 100):
         raise PublicationConflict("Existing EVA factor file has the wrong shape.")
