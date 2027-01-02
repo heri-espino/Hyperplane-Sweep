@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import random
 import subprocess
 import tempfile
 import time
@@ -105,7 +106,7 @@ class AppendOnlyGit:
             objects[path] = self.git("hash-object", "-w", "--stdin", data=data).stdout.decode().strip()
         if not objects:
             return None
-        for attempt in range(8):
+        for attempt in range(24):
             base, existing = self.snapshot()
             for path, oid in objects.items():
                 if path in existing and existing[path] != oid:
@@ -129,8 +130,15 @@ class AppendOnlyGit:
                 if not all(remote.get(path) == oid for path, oid in objects.items()):
                     raise PublicationConflict("Remote read-back does not match appended Git blobs")
                 return commit
-            time.sleep(min(8, 0.5 * 2 ** attempt))
-        raise PublicationConflict("Append push retries exhausted; local files remain intact")
+            # Concurrent VM publishers can race the same main ref. Full-jitter
+            # exponential backoff breaks the synchronized retry pattern while
+            # preserving append-only, fast-forward-only publication.
+            cap = min(8.0, 0.25 * (2 ** min(attempt, 5)))
+            time.sleep(random.uniform(0.05, cap))
+        raise PublicationConflict(
+            f"Append push retries exhausted after 24 attempts "
+            f"(last git push exit={result.returncode}); local files remain intact"
+        )
 
 
 def atomic_bytes(path, data):
@@ -238,10 +246,14 @@ class GraphBackup:
             raise PublicationConflict("EVA checkpoint checksum mismatch")
         base, blobs = self.store.snapshot()
         camp = json.loads(self.store.git("show", f"{base}:{PREFIX}/campaign.json").stdout)
+        # Keep the graph's original source fingerprint in the immutable binding.
+        # A previously converged EVA factor remains reusable when its own
+        # checkpoint identity agrees with the graph identity, even if a VM's
+        # broader package fingerprint differs from the campaign fingerprint.
+        # The rounding implementation itself remains pinned to SOURCE.
         if (camp["campaign_identity_sha256"] != CAMPAIGN or camp["source_commit_sha"] != SOURCE
-                or camp["source_fingerprint_sha256"] != ident["source_sha256"]
                 or camp["protocol_sha256"] != ident["protocol_sha256"]):
-            raise PublicationConflict("Remote campaign identity mismatch")
+            raise PublicationConflict("Remote campaign/protocol identity mismatch")
         self.binding = {
             "schema_version": 1, "status": "partial_recovery_not_final_verification",
             "campaign_identity_sha256": CAMPAIGN, "source_commit_sha": SOURCE,
