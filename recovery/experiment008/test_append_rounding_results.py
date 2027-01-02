@@ -56,19 +56,28 @@ class AppendTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.append({"../escape": b"no"})
 
-    def test_preserve_concurrent_disjoint_publications(self):
+    def test_preserve_ten_concurrent_disjoint_publications(self):
         from concurrent.futures import ThreadPoolExecutor
-        repo2 = self.repo.parent / "second"
-        git(self.repo.parent, "clone", "-b", "main", str(self.remote), str(repo2))
-        git(repo2, "config", "user.name", "Test")
-        git(repo2, "config", "user.email", "test@example.invalid")
-        second = AppendOnlyGit(repo2, self.prefix, allow_local=True)
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            a = executor.submit(self.store.append, {"a": b"a"})
-            b = executor.submit(second.append, {"b": b"b"})
-            a.result()
-            b.result()
-        self.assertEqual(set(self.store.snapshot()[1]), {"a", "b"})
+        stores = [self.store]
+        expected = {"publisher-00.json"}
+        for i in range(1, 10):
+            repo_i = self.repo.parent / f"publisher-{i:02d}"
+            git(self.repo.parent, "clone", "-b", "main", str(self.remote), str(repo_i))
+            git(repo_i, "config", "user.name", "Test")
+            git(repo_i, "config", "user.email", "test@example.invalid")
+            stores.append(AppendOnlyGit(repo_i, self.prefix, allow_local=True))
+            expected.add(f"publisher-{i:02d}.json")
+        with ThreadPoolExecutor(max_workers=10) as executor:
+            futures = [
+                executor.submit(
+                    store.append,
+                    {f"publisher-{i:02d}.json": f"publisher-{i:02d}".encode()},
+                )
+                for i, store in enumerate(stores)
+            ]
+            for future in futures:
+                future.result()
+        self.assertEqual(set(self.store.snapshot()[1]), expected)
 
     def test_batches(self):
         self.assertEqual(batch_sizes(186), [10] * 18 + [6])
