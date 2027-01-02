@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: snap-100-iteration-experiment008-rounding-only
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -175,24 +175,32 @@ jobs:
           $migrationScript = Join-Path $ops "migrate_save.ps1"
           $appendAdapter = Join-Path $ops "append_rounding_results.py"
           $roundingAdapter = Join-Path $ops "rounding_only.py"
-          $extract = @'
-          import pathlib
-          import subprocess
-          import sys
-          args = sys.argv[1:]
-          for i in range(0, len(args), 2):
-              ref, destination = args[i], pathlib.Path(args[i + 1])
-              destination.parent.mkdir(parents=True, exist_ok=True)
-              destination.write_bytes(subprocess.check_output(["git", "show", ref]))
-          '@
           $dispatch = $env:GITHUB_SHA
-          $ref1 = "{0}:recovery/experiment008/migrate_save.ps1" -f $dispatch
-          $ref2 = "{0}:recovery/experiment008/append_rounding_results.py" -f $dispatch
-          $ref3 = "{0}:recovery/experiment008/rounding_only.py" -f $dispatch
-          & $env:HYPERPLANE_SWEEP_CONDA_BAT run --no-capture-output --prefix $env:HYPERPLANE_SWEEP_CONDA_PREFIX python -c $extract $ref1 $migrationScript $ref2 $appendAdapter $ref3 $roundingAdapter
-          if ($LASTEXITCODE -ne 0) { throw "Could not extract the exact recovery adapters from the dispatch commit." }
+          $gitExe = (Get-Command git -ErrorAction Stop).Source
+
+          # Extract text files directly with Git's binary stdout redirection.
+          # Do not pass a multiline Python -c program through conda.bat: that
+          # invocation dropped its trailing arguments and silently wrote no files.
+          $files = @(
+            @{ ref = "$($dispatch):recovery/experiment008/migrate_save.ps1"; destination = $migrationScript },
+            @{ ref = "$($dispatch):recovery/experiment008/append_rounding_results.py"; destination = $appendAdapter },
+            @{ ref = "$($dispatch):recovery/experiment008/rounding_only.py"; destination = $roundingAdapter }
+          )
+          foreach ($file in $files) {
+            $process = Start-Process -FilePath $gitExe -ArgumentList @("show", $file.ref) -RedirectStandardOutput $file.destination -NoNewWindow -Wait -PassThru
+            if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $file.destination -PathType Leaf)) {
+              throw "Failed to extract $($file.ref) into $($file.destination)."
+            }
+            $expectedBlob = (& $gitExe rev-parse $file.ref).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "Could not resolve source blob for $($file.ref)." }
+            $actualBlob = (& $gitExe hash-object $file.destination).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $expectedBlob) {
+              throw "Extracted file checksum differs from its exact Git blob: $($file.ref)."
+            }
+          }
 
           & $migrationScript -Label $env:TARGET_LABEL -RepositoryRoot $env:GITHUB_WORKSPACE -SaveRoot $saveRoot
+          if ($LASTEXITCODE -ne 0) { throw "VM data migration failed; rounding was not started." }
           $saveRunRoot = Join-Path $saveRoot "runs"
           $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
           [System.IO.File]::AppendAllText($env:GITHUB_ENV, "HYPERPLANE_SWEEP_SAVE_ROOT=$saveRoot$([Environment]::NewLine)", $utf8)
