@@ -1,5 +1,44 @@
 # Agent instructions
 
+## Owner directive — SNAP experiment008 rounding-only recovery (2027-01-02)
+
+This section has precedence over every older SNAP experiment008 instruction below or elsewhere in the repository. The owner explicitly cancelled retry002 and authorized recovery of its VM-local work. The cancelled run is [53130802148](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53130802148); its ten jobs are cancelled. Do not rerun the old full-campaign, append, or retry002 workflows.
+
+### Scientific scope — rounding only
+
+- Reuse the already-solved, converged experiment008 EVA rank-100 factors and their existing checksummed checkpoints. **Never call `solve_eva`, start a new EVA solve, or recompute an EVA factor.**
+- Continue only the six existing methods: `gw`, `kmeans_nm`, `hs`, `chs`, `phs32`, `phs96`.
+- Preserve experiment008's frozen identity: protocol v11, source `e360d8b20aaaec28c767d9013f22ac23660f0e26`, campaign identity `dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b`, rank 100, master seed 2026, seeds 0–30, PCG64, 100-round cap, patience 100, GW patience disabled, 32 CPU workers and one BLAS thread.
+- Preserve every existing completed receipt, trajectory, paired start and valid rounding checkpoint. Resume a method from its exact `resume.json`/slot checkpoint. Never silently overwrite a conflicting path or identity.
+- Do not run Stage 2: no `verify_campaign`, `verify_published_graph`, EVA replay, rounding replay, independent per-trajectory cut recomputation, campaign re-solve, dashboard build or second verification workflow. The numerical rounding routine's own stopping and terminal checks remain part of the method; publication performs only identity, file-hash and structural checks.
+- Skip the two already-complete remote graph bundles (Amazon and DBLP). Never recompute them.
+
+### VM-local durable storage
+
+- Canonical per-VM data root: `%USERPROFILE%\Hyperplane-Sweep\save\`.
+- Put experiment008 run state under `%USERPROFILE%\Hyperplane-Sweep\save\runs\snap_dimacs10\experiment008\`, and SNAP input cache under `%USERPROFILE%\Hyperplane-Sweep\save\inputs\snap_dimacs10\`.
+- This root is outside the checkout, outside runner temporary storage and outside `%LOCALAPPDATA%`. **Never write experiment data, EVA factors, rounding checkpoints, or trajectories under LocalAppData.** The existing non-admin Conda environment may remain under LocalAppData; it is software, not experiment data.
+- Before computation, recover the cancelled run's existing `%LOCALAPPDATA%\Hyperplane-Sweep\runs\snap_dimacs10\experiment008\` and input cache into the save root on the same VM. Move only after a collision-safe merge/check; preserve the original on any mismatch. Never move data between VM identities.
+- Create the checkout's ignored `data/cache/snap_dimacs10` junction to the save-root input cache. All EVA factor files, EVA checkpoint JSON, rounding resume slots, final trajectories and receipts remain in the save root after shutdown.
+- Do not delete the save root or its checkpoints during cleanup. Do not use runner-temp directories as durable storage.
+
+### Publication cadence
+
+- Append each completed seed-method trajectory to `results/snap_dimacs10/experiment008/partial/gNNN-name/seed-NNN/method/`.
+- Commit and push to `main` after **every ten completed trajectories**. Publish the final remainder when a graph/worker finishes. Do not create batch directories.
+- Use the append-only temporary-index publisher; never force-push, rewrite existing blobs, or overwrite a conflicting trajectory. Retain original `receipt.json` and `trajectory.npz` bytes.
+- SHA-256, frozen graph/factor/source/protocol identity, seed pairing and basic NPZ structure checks are allowed. Do not recompute graph cuts during publication or restore.
+- Keep the VM-local terminal rounding checkpoint files as well as the completed trajectory receipts. The EVA factor/checkpoint remains in the VM save directory and is not uploaded as a huge factor blob.
+
+### Required execution path
+
+- Use `.github/workflows/resume-snap-100-rounding-only.yml` and `recovery/experiment008/rounding_only.py` only.
+- The adapter calls `run_rounding` directly with the existing factor. It must not call `run_graph`, `run_campaign`, `run_worker`, `solve_eva`, `verify_campaign` or `verify_published_graph`.
+- Do not perform CUDA diagnostics or smoke kernels for this CPU-only continuation. Do not reinstall/update Conda, inventory the full environment, poll resources, generate reports, or perform unrelated work. Reuse the provisioned non-admin Conda environment and set 32 Numba workers / one BLAS thread.
+- If a graph has no matching saved manifest, converged EVA checkpoint, factor checksum, or local worker assignment, stop that graph and report the missing evidence. **Do not fill gaps by solving EVA again.**
+- The experiment008 protocol and numerical source remain frozen. Operational recovery adapters live under `recovery/experiment008/`; they do not alter the numerical source fingerprint.
+
+
 Read README, HANDOFF, the draft protocol and release gates first. Treat original MaxKCut as read-only development evidence. Never use its old result files as new experimental inputs. Preserve all new evidence, negative outcomes and failure receipts. Do not change the rank, precision, seeds, budget or convergence policy in response to results. Scientific changes require a new protocol version and affected cohort reruns. Avoid automated merge, destructive cleanup and compute launches without authorization. Run tests, document exact commit and environment, commit and push only to the designated new repository after owner access is granted. Do not claim backend equivalence or publication readiness without evidence. Do not store secrets or unbounded binary factors in Git.
 
 Benchmark ranks: G-set prescribed rank, SNAP/DIMACS10 fixed 100. Never silently substitute the prescribed rank for a SNAP graph. E058 is development evidence, with separate diagnostic ranks and start counts; no modification or dispatch of that historical workflow.
@@ -17,15 +56,15 @@ The owner supplied all 15 original Matrix Market archives in the same OneDrive S
 PCAG103A-02 manual execution reproduced WinError 5 at the destination factor slot after all nine bounded retries. The v10 solver's resume branch retains `old` (the read-only NumPy memmap returned by `load_checkpoint`) in the solver frame after its blockwise copy, so a later two-slot replacement may target a still-mapped file on Windows. The manual log is evidence of the repeated failure, not a direct Windows handle inspection. Use `scripts/recover_livejournal_detached_checkpoint.py` from main, copied outside the pinned clean numerical checkout. This explicit recovery adapter is restricted to VM02 / liveJournal / experiment007, runs a small disposable exact-value, replacement, and corruption-rejection self-test first, verifies the existing committed checkpoint checksum, refuses missing state or active Actions listener/worker, and invokes the same frozen worker arguments. It maps a byte-identical temporary shadow copy with the original checksum/identity-validating loader rather than the live slot; normal numerical operations, seeds, stopping policy, source files, checkpoint schema, and runtime admission are unchanged. It never patches global os.replace or rewrites checkpoint identities. The adapter changes runtime I/O behavior and records its own SHA-256 and parent checkpoint information in the campaign event log and published verification.json (including actual detached loads). The source fingerprint alone does not identify the adapter; retain this operational provenance. Additional disk space and copy time are needed. Normal local independent verification and atomic publication remain mandatory; full remote replay is not automatically run by this manual worker and remains a separate check. Do not start competing VM02 jobs. Other VMs remain untouched. Windows physical self-test and full graph recovery are not yet confirmed. A future canonical source fix should close the original mapping immediately after the copy and support explicit validated checkpoint migration; do not silently modify or relabel existing identities.
 
 
-## SNAP experiment008 — owner-approved 100-iteration follow-up
+## SNAP experiment008 — frozen scientific protocol (historical execution notes)
 
-Experiment007 remains the immutable 1,000-iteration SNAP reference. Do not cancel it, overwrite its results, relabel its receipts, or delete its local checkpoints. The separate follow-up is experiment008, protocol v11, frozen numerical source commit `a9b1ec46d2c047d5175405be6131ecdd0ac00221` on branch `experiment008-snap-100-iterations`. The only algorithm-budget change from v10 is SNAP's maximum rounding iterations: 1,000 → 100. The branch also adds `scripts/run_snap_100_campaign.py` as a standalone orchestration adapter; the `src/hyperplane_sweep/` package is unchanged. SNAP patience remains 100, GW patience remains disabled, KMeansNM fixed-point stopping remains enabled, and EVA rank 100 / 10,000-sweep cap / convergence tolerances / precision / RNG / seeds / six methods are unchanged. Protocol v11 sets `execution.worker_count_default: 10` to record the ten approved VMs used by this cohort; CPU rounding remains 32 workers per VM and BLAS remains one thread.
+Experiment008 remains the separate SNAP 100-iteration campaign: protocol v11, frozen numerical source `e360d8b20aaaec28c767d9013f22ac23660f0e26`, campaign identity `dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b`. Its scientific settings are unchanged: 15 SNAP graphs, rank 100, 31 paired seeds 0–30, master seed 2026, six rounding methods, 100 native rounding iterations, patience 100, GW patience disabled, and 32 CPU workers per VM.
 
-Use only `.github/workflows/snap-100-iterations.yml` for experiment008. It checks out the exact source SHA above, uses the existing user-owned Conda environment and owner-provided OneDrive archives, and publishes to `results/snap_dimacs10/experiment008/`. The protocol snapshot and experiment record are under `experiments/snap_dimacs10/experiment008/`. Runner-index mapping is 02→0, 03→1, 08→2, 15→3, 18→4, 19→5, 20→6, 21→7, 22→8, 23→9. All ten must pass the same physical-CUDA, 32-thread, clock, hardware and environment-reference checks; never relax a failed preflight.
+The original full workflow solved EVA and then ran rounding, local verification, publication and a remote EVA/rounding replay. That execution path is now **superseded** by the owner directive at the top of this file. Retry002 (Actions run 53130802148) was cancelled on 2027-01-02 after all ten jobs had reached graph execution. No diagnostics artifacts were uploaded because cancellation interrupted the jobs before the diagnostic/upload steps. Recover the existing VM-local files; do not infer that cancellation deleted them.
 
-Experiment008 is a separate campaign identity and must not resume experiment007 checkpoints or factors. It solves EVA once per graph under the unchanged rank-100 configuration, then runs the 100-iteration rounding cohort. Require local verification, atomic graph publication, remote artifact checksums, and independent EVA/rounding replay. Expected coverage is 15 graphs × 31 seeds × 6 methods = 2,790 trajectories. Compare experiment008 with experiment007 by graph/method/paired seed and report quality together with CPU and wall time. No result or speedup claim until the graph bundle and independent replay both pass.
+Only the rounding-only recovery workflow is authorized. Reuse the converged experiment008 EVA factors already present on their original VMs; do not solve EVA, replay EVA, replay rounding, or run Stage 2. Publish raw completed trajectories every ten to `main` with append-only commits. Preserve experiment007 unchanged. The previous 1,000-iteration experiment007 remains the historical high-budget comparison.
 
-At the latest inspection, experiment007 recovery runs 52789011599 (two VM jobs still active) and 52856825106 (seven VM jobs active) had not terminated. Do not cancel them to make room for experiment008. The new workflow has a separate concurrency group; jobs will wait for their assigned self-hosted runners to become idle. VM13 remains excluded. BiqMac remains excluded.
+The original runner-index mapping remains 02→0, 03→1, 08→2, 15→3, 18→4, 19→5, 20→6, 21→7, 22→8, 23→9. VM13 and BiqMac remain excluded.
 
 
 
@@ -63,33 +102,11 @@ part of this feature. Legacy factors require an explicit, separately audited
 migration; they are not automatically imported.
 
 
-## Experiment008 append-only trajectory recovery (owner-approved)
+## Experiment008 rounding-only recovery — current operational instructions
 
-For the next execution of experiment008, use the manual-only
-`.github/workflows/resume-snap-100-append.yml` on main, NOT the historical
-retry002 rerun button. Its push trigger runs only hosted validation; the ten
-VM jobs require workflow_dispatch and passing Linux/Windows tests. The
-current retry002 run is not cancelled or modified. The recovery dispatch
-shares retry002's workflow concurrency group.
+Use `.github/workflows/resume-snap-100-rounding-only.yml` only. The workflow first moves the cancelled retry002 data and input cache from LocalAppData into each VM's `%USERPROFILE%\Hyperplane-Sweep\save\` directory, then runs the rounding-only adapter against the frozen numerical checkout. It skips remote-complete Amazon and DBLP. It must never run EVA or Stage 2.
 
-Keep frozen source e360d8b20aaaec28c767d9013f22ac23660f0e26 and campaign
-dcee542e438fa78cb801a3de12b180aacfa3c86132b43ddd2344d8152370773b.
-The operational adapter `recovery/experiment008/append_rounding_results.py`
-runs outside the pinned checkout. It appends new raw seed-method files to
-`results/snap_dimacs10/experiment008/partial/gNNN-name/seed-NNN/method/`
-in atomic groups of ten, plus a final remainder and immediate rescue of
-existing local receipts. Do not create batch folders or change existing
-receipt/trajectory bytes. Retain SHA-256, seed artifacts, graph/factor/source
-identity and adapter provenance. Use a temporary Git index and non-force
-fast-forward pushes; conflicting paths must fail closed.
+`recovery/experiment008/rounding_only.py` directly calls the existing `run_rounding` function with the saved factor, paired seed, RNG streams, configuration and rounding checkpoint. `recovery/experiment008/append_rounding_results.py` publishes immutable raw trajectories in batches of ten to `results/snap_dimacs10/experiment008/partial/`. The adapter performs identity/checksum/structural checks only; it does not independently recompute cuts or replay algorithms. Keep terminal checkpoints and factors in the per-VM save directory. The Conda environment itself may remain under LocalAppData.
 
-Partial results are backup evidence, not verified final graph bundles.
-After a matching converged EVA factor is available, restore original raw
-receipts and trajectories, verify checksums/identity and independent cuts,
-and let the unchanged numerical runner validate and skip them. A different
-factor or graph identity must not reuse them. SNAP factor arrays remain
-local; disk reset can require exact EVA recomputation, and a different
-machine identity requires explicit migration. Final graph publication and
-full independent replay are unchanged. Never silently relax these checks
-or count partial records as final coverage. The adapter records its hash and
-dispatch commit in durable per-trajectory backup manifests.
+Do not dispatch `.github/workflows/snap-100-iterations.yml`, `.github/workflows/resume-snap-100-experiment008.yml`, or the old `.github/workflows/resume-snap-100-append.yml`; those are obsolete full-pipeline workflows and are removed/disabled. If a local factor, seed identity, or rounding checkpoint is missing or inconsistent, stop and report it. Never start a fresh EVA solve to fill the gap.
+
