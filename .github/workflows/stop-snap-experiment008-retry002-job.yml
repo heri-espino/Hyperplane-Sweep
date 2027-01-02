@@ -1,0 +1,25 @@
+name: Stop obsolete SNAP experiment008 retry002 (job-level lock)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/stop-snap-experiment008-retry002-job.yml
+
+# Keep this workflow itself outside the old run's workflow-level group.
+concurrency:
+  group: stop-snap-experiment008-retry002-control
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: snap-100-iteration-experiment008-retry002
+      cancel-in-progress: true
+    steps:
+      - name: Confirm cancellation request reached the old concurrency group
+        run: echo "The obsolete retry002 job has been superseded. No computation is launched."
