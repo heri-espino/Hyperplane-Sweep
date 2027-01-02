@@ -1,0 +1,22 @@
+name: Cancel obsolete SNAP experiment008 retry002
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cancel-snap-experiment008-retry002.yml
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel obsolete retry002 workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST repos/heri-espino/Hyperplane-Sweep/actions/runs/53130802148/cancel
+          echo "Cancellation request submitted for run 53130802148."
