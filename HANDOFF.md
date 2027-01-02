@@ -266,3 +266,8 @@ The recovery adapter is `recovery/experiment008/rounding_only.py`, using `recove
 The old full workflows `.github/workflows/snap-100-iterations.yml`, `.github/workflows/resume-snap-100-experiment008.yml`, and `.github/workflows/resume-snap-100-append.yml` are superseded and must not be dispatched. Do not resume experiment007 or start BiqMac as part of this recovery.
 
 **Next:** validate the recovery adapter and append-only publisher in CI; then add/enable the rounding-only workflow. Its first step on every VM must recover and verify the local save directory before starting any rounding method. If a graph has no matching saved manifest, converged factor/checkpoint or matching seed identity, stop that graph—never solve EVA again.
+
+
+### Replacement workflow status
+
+The replacement workflow is committed at `.github/workflows/resume-snap-100-rounding-only.yml` and Actions run [53295856202](https://github.com/heri-espino/Hyperplane-Sweep/actions/runs/53295856202). Its Windows-hosted validation job passed, including the migration test, append-only transport tests and the no-EVA/no-Stage-2 AST checks. All ten self-hosted VM jobs are currently queued and have not yet been assigned a runner. Therefore the per-VM migration has not yet executed; the source data remains in each VM's old LocalAppData location until that VM accepts its job. Do not claim numerical resumption or file migration until the runner logs confirm those steps.
