@@ -112,3 +112,12 @@ Use `.github/workflows/resume-snap-100-rounding-only.yml` only. The workflow fir
 
 Do not dispatch `.github/workflows/snap-100-iterations.yml`, `.github/workflows/resume-snap-100-experiment008.yml`, or the old `.github/workflows/resume-snap-100-append.yml`; those are obsolete full-pipeline workflows and are removed/disabled. If a local factor, seed identity, or rounding checkpoint is missing or inconsistent, stop and report it. Never start a fresh EVA solve to fill the gap.
 
+
+
+### Recovery implementation corrections — Actions run 53306737212
+
+- The Windows validation job passed, and the first ten-VM dispatch successfully migrated each accepted VM's experiment data into `%USERPROFILE%\\Hyperplane-Sweep\\save\\`. No experimental data was written to LocalAppData; the Conda installation remains there.
+- The run exposed concurrent fast-forward push contention. `AppendOnlyGit.append` now uses 24 full-jitter exponential-backoff attempts before failing. Keep the temporary-index append-only approach; never force-push. A ten-publisher concurrency regression test is required.
+- Some valid experiment008 folders do not contain the redundant `factor_reference.json`. The authoritative factor slot and SHA-256 are in `eva/checkpoint.json`; validate the actual active `factor-{slot}.npy` against that checksum. Do not require the sidecar.
+- If the broad package `source_sha256` differs from the frozen campaign fingerprint, retain the original hash in `identity.json` and the immutable publication binding. This alone is not a reason to recompute a converged factor. Require the checkpoint's embedded source hash to equal the graph identity's source hash, checkpoint graph hash and rank to match, VM identity to match, protocol hash to match, active factor checksum to match, and stop reason to be `converged`. The rounding implementation remains pinned to `e360d8b20aaaec28c767d9013f22ac23660f0e26`. Never rewrite the original identity to make hashes agree.
+- Current run 53306737212: Windows validation passed; VM15 published one batch of 10 trajectories for rgg_n_2_22 before a later concurrent-push conflict; other jobs exposed the two cases above (VM02 broad source-fingerprint mismatch, VM23 missing redundant factor_reference). Some jobs remained active/queued when this note was written. Preserve their VM-local checkpoints and published blobs. Resume only missing trajectories.
