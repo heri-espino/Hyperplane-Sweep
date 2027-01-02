@@ -13,8 +13,6 @@ import json
 import os
 import platform
 import subprocess
-import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -228,10 +226,18 @@ def validate_frozen_graph(graph, raw_sha: str, graph_root: Path, expected_machin
         raise PublicationConflict("Frozen numerical source fingerprint mismatch.")
     if identity.get("protocol_sha256") != sha256(ROOT / "configs/protocol.yaml"):
         raise PublicationConflict("Frozen protocol checksum mismatch.")
-    if graph.digest() != identity.get("graph_sha256"):
+    canonical_sha = graph.digest()
+    if canonical_sha != identity.get("graph_sha256"):
         raise PublicationConflict("Canonical graph checksum differs from the saved experiment.")
-    if graph.digest() != metadata.get("canonical_graph_sha256"):
+    if canonical_sha != metadata.get("canonical_graph_sha256"):
         raise PublicationConflict("Canonical graph checksum differs from graph metadata.")
+    if (
+        metadata.get("benchmark") != "snap_dimacs10"
+        or metadata.get("graph_id") != identity.get("graph_id")
+        or metadata.get("graph_name") != identity.get("graph_name")
+        or identity.get("graph_name") is None
+    ):
+        raise PublicationConflict("Saved graph metadata does not match the graph identity.")
     if raw_sha != metadata.get("raw_graph_sha256"):
         raise PublicationConflict("Raw Matrix Market bytes differ from graph metadata.")
     if checkpoint.get("state", {}).get("stop_reason") != "converged":
@@ -270,8 +276,30 @@ def run_graph_rounding(
     # the methods or re-solve EVA.
     backup.begin()
 
-    completed = []
     expected = len(EXPECTED_SEEDS) * len(EXPECTED_METHODS)
+
+    def write_coverage():
+        items = []
+        for sid in EXPECTED_SEEDS:
+            for candidate in EXPECTED_METHODS:
+                folder = graph_root / f"seed-{sid:03d}" / candidate
+                if (folder / "receipt.json").is_file() and (folder / "trajectory.npz").is_file():
+                    items.append(f"{sid}:{candidate}")
+        atomic_json(graph_root / "coverage.json", {
+            "status": "complete" if len(items) == expected else "partial",
+            "completed": len(items),
+            "expected": expected,
+            "completed_items": items,
+            "seed_count": len(EXPECTED_SEEDS),
+            "seed_ids": EXPECTED_SEEDS,
+            "methods": list(EXPECTED_METHODS),
+            "eva_stop_reason": "converged_existing_factor_reused",
+            "factor_sha256": factor_sha,
+            "stage2_verification": "not_run_by_owner_instruction",
+        })
+        return items
+
+    write_coverage()
     master = int(identity["master_seed"])
     dataset_id = int(identity["dataset_id"])
     graph_id = int(identity["graph_id"])
@@ -305,7 +333,6 @@ def run_graph_rounding(
                     )
                 if (seed_id, method) not in backup.seen:
                     backup.add(seed_id, method)
-                completed.append(f"{seed_id}:{method}")
                 continue
 
             method_folder.mkdir(parents=True, exist_ok=True)
@@ -402,25 +429,7 @@ def run_graph_rounding(
             # Keep terminal rounding checkpoints in the VM save directory.
             # The completed trajectory is also pushed to GitHub in a batch of 10.
             backup.add(seed_id, method)
-            completed.append(f"{seed_id}:{method}")
-            all_completed = []
-            for sid in EXPECTED_SEEDS:
-                for candidate in EXPECTED_METHODS:
-                    folder = graph_root / f"seed-{sid:03d}" / candidate
-                    if (folder / "receipt.json").is_file() and (folder / "trajectory.npz").is_file():
-                        all_completed.append(f"{sid}:{candidate}")
-            atomic_json(graph_root / "coverage.json", {
-                "status": "complete" if len(all_completed) == expected else "partial",
-                "completed": len(all_completed),
-                "expected": expected,
-                "completed_items": all_completed,
-                "seed_count": len(EXPECTED_SEEDS),
-                "seed_ids": EXPECTED_SEEDS,
-                "methods": list(EXPECTED_METHODS),
-                "eva_stop_reason": "converged_existing_factor_reused",
-                "factor_sha256": factor_sha,
-                "stage2_verification": "not_run_by_owner_instruction",
-            })
+            write_coverage()
             print(
                 f"DONE {record.name} seed={seed_id} method={method} "
                 f"cut={final_receipt['best_cut']} "
@@ -429,6 +438,7 @@ def run_graph_rounding(
             )
 
     backup.flush(final=True)
+    write_coverage()
     final_count = len({
         (sid, method)
         for sid in EXPECTED_SEEDS
