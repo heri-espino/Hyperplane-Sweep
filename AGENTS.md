@@ -86,15 +86,17 @@ test proving different local cache manifests produce the same cohort identity.
 
 For new experiments that are explicitly configured to reuse EVA, use
 EVAArtifactStore / solve_eva_cached and a persistent path outside the Git
-checkout (for Windows VMs, normally under %LOCALAPPDATA%\Hyperplane-Sweep\).
+checkout and outside LocalAppData (for Windows VMs, use
+%USERPROFILE%\Hyperplane-Sweep\save\).
 Do not commit factor arrays or treat a worker-local checkpoint as a durable
 cross-experiment artifact. Reuse is opt-in and requires an exact graph/rank/
 numerical-config/RNG/EVA-source identity plus checksum, objective,
 unit-norm and stationarity verification. Preserve the original software and
 hardware environment in provenance, but do not require an identical thread count
 or host merely to reuse a verified factor. Corrupt or incomplete artifacts must
-fail closed; never silently overwrite them or trigger a fresh solve. Read
-docs/EVA_ARTIFACTS.md before changing the store or its identity rules.
+fail closed; never silently overwrite them or trigger a fresh solve. Conda
+software may remain under LocalAppData, but experiment data and factors may
+not. Read docs/EVA_ARTIFACTS.md before changing the store or its identity rules.
 
 The artifact store is for future campaigns. Do not modify frozen experiment007
 or experiment008 workflows, their pinned source commits, or running jobs as
