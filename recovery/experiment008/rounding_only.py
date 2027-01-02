@@ -479,9 +479,10 @@ def main() -> int:
         raise ValueError("experiment008 requires its original ten-worker assignment.")
     if os.name != "nt":
         raise RuntimeError("The production continuation is restricted to the original Windows VMs.")
-    machine = os.environ.get("COMPUTERNAME", platform.node())
-    if machine.casefold() != f"pcag103a-{args.label}".casefold():
+    computer_name = os.environ.get("COMPUTERNAME", platform.node())
+    if computer_name.casefold() != f"pcag103a-{args.label}".casefold():
         raise RuntimeError("Unexpected physical VM.")
+    machine = platform.node()
     if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() != SOURCE:
         raise RuntimeError("The numerical checkout is not the frozen experiment008 source.")
     if os.environ.get("HYPERPLANE_SWEEP_SOURCE_SHA") != SOURCE:
