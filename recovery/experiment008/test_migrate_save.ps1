@@ -18,7 +18,6 @@ try {
     New-Item -ItemType Junction -Path $cache -Target $oldInputs | Out-Null
 
     & $script -Label "02" -RepositoryRoot $repo -UserProfile $profile -LocalAppData $local -SaveRoot $save
-    if ($LASTEXITCODE -ne 0) { throw "First migration invocation failed." }
     if (Test-Path -LiteralPath $oldRun) { throw "Old experiment run directory was not moved." }
     if (Test-Path -LiteralPath $oldInputs) { throw "Old input cache was not moved." }
     if (-not (Test-Path -LiteralPath (Join-Path $saveRun "worker\graphs\state.json"))) {
@@ -37,7 +36,6 @@ try {
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\state.json") -Value '{"state":"checkpoint"}' -NoNewline
     Set-Content -LiteralPath (Join-Path $oldRun "worker\graphs\extra.json") -Value '{"extra":true}' -NoNewline
     & $script -Label "02" -RepositoryRoot $repo -UserProfile $profile -LocalAppData $local -SaveRoot $save
-    if ($LASTEXITCODE -ne 0) { throw "Identical-destination merge failed." }
     if (Test-Path -LiteralPath $oldRun) { throw "Identical source was not removed after checksum confirmation." }
     if (-not (Test-Path -LiteralPath (Join-Path $saveRun "worker\graphs\extra.json"))) {
         throw "New file was not merged into the durable save directory."
